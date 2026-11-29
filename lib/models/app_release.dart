@@ -13,6 +13,14 @@ class AppRelease {
 
   static const history = [
     AppRelease(
+      version: '1.14.6',
+      buildNumber: 53,
+      date: '29 November 2026',
+      changes: [
+        'Reduced the burgundy icon download size while keeping its artwork sharp.',
+      ],
+    ),
+    AppRelease(
       version: '1.14.5',
       buildNumber: 52,
       date: '26 November 2026',

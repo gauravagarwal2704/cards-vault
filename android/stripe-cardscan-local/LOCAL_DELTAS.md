@@ -32,6 +32,12 @@ instrumentation smoke test now runs an actual inference with both output
 tensors and requires finite results instead of only opening the model.
 Physical-device camera/NFC validation remains a separate release gate.
 
+## Latest source review
+
+The [29 November 2026 review](reviews/2026-11-29.md) compares the pinned source,
+Stripe v23.26.0, and the local modules. The baseline, model, and fork revision
+are retained; lifecycle/allocation hardening candidates are recorded for follow-up.
+
 ## Camera module
 
 - `camera-core/.../CameraAdapter.kt`: adds idempotent explicit destruction when
@@ -60,6 +66,8 @@ Physical-device camera/NFC validation remains a separate release gate.
 - `cardscan/result/MainLoopAggregator.kt`: requires repeated Luhn-valid PAN
   agreement, retains only the sharpest matching preview crop, and recycles all
   rejected bitmaps.
+- `framework/image/MLImage.kt`: bounds and reuses native RGB input buffers,
+  releases them explicitly after inference, and checks allocation arithmetic.
 - `payment/ml/SSDOcr.kt`: exposes one bounded accepted-frame candidate, supports
   centered gallery crops, and uses only the CPU interpreter configuration.
 - `src/main/AndroidManifest.xml`: exposes only the local scan activity and

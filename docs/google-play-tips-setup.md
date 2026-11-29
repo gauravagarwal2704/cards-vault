@@ -79,3 +79,23 @@ Play product catalog.
 - Use Play Console order management to test refunds.
 - Keep the support flow optional and outside onboarding or core card workflows.
 - Keep the purchased digital item and Play Console description synchronized.
+
+## Investigate missing products
+
+On version 1.14.6+53 or later, open Support and tap Retry/Refresh if amounts
+are missing. The normal query logs requested, returned, and missing IDs and
+timing. A separate read-only Android probe then records BillingClient setup,
+feature support, the one-time-product query response/debug message, and each
+unfetched product's status code. It also records app/Play Store/Play Services
+versions and the installing package. The probe uses a separate temporary
+connection, so its result is a diagnostic comparison rather than the original
+Flutter query response. It does not supply products to checkout.
+
+Wait about 15 seconds, then use Feedback & Support → Download Logs (.txt).
+The probe has a 12-second native timeout, closes its connection on every exit,
+and does not launch checkout, acknowledge/consume purchases, query history,
+or collect Google accounts, purchase tokens, or billing country. Logs remain
+in the existing encrypted, redacted, bounded diagnostic store and are shared
+only when the user exports them. Google may still return a generic failure;
+these diagnostics cannot reveal the effective Google billing account or prove
+which release track Google served.

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.14.6+53] - 2026-11-29
+
+### Changed
+- Added detailed billing logs for requested, returned, and missing tip products, query timing, and catalog errors.
+- When products are missing, run a bounded read-only Android probe for setup/query response codes, per-product failure codes, ProductDetails support, Play Store/Services versions, and install source.
+- Diagnostic probes do not block the support page or access account identities, purchase history, purchase tokens, or billing country.
+
 ## [1.14.5+52] - 2026-11-26
 
 ### Changed

@@ -88,6 +88,8 @@ flutter {
 
 dependencies {
     testImplementation "junit:junit:4.13.2"
+    // Same version as in_app_purchase_android; used for read-only catalog diagnostics.
+    implementation "com.android.billingclient:billing:9.1.0"
     // Stripe's last portable CardScan model/runtime is vendored as a local,
     // telemetry-free Android module. It analyzes CameraX preview frames and
     // does not use Google Play Services or the Stripe SDK's analytics layer.

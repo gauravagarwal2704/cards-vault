@@ -5,6 +5,7 @@ import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_log_service.dart';
+import 'billing_diagnostics_service.dart';
 
 /// The store-facing contract used by the supporter screen.
 ///
@@ -55,6 +56,7 @@ class SupportPurchaseService extends ChangeNotifier
   static const String _supporterStarsKey = 'supporter_stars';
 
   final InAppPurchase _billing;
+  final BillingDiagnosticsService _diagnostics = BillingDiagnosticsService();
   StreamSubscription<List<PurchaseDetails>>? _purchaseSubscription;
   Future<void>? _initialization;
   Future<void>? _listenerInitialization;
@@ -126,9 +128,27 @@ class SupportPurchaseService extends ChangeNotifier
     await startListening();
 
     try {
+      final queryTimer = Stopwatch()..start();
+      AppLogService.instance.action(
+        'Billing',
+        'Tip catalog query started',
+        details: {
+          'requestedProductIds': (productIds.toList()..sort()).join(','),
+          'productType': 'inapp',
+        },
+      );
       _isAvailable = await _billing.isAvailable();
+      AppLogService.instance.action(
+        'Billing',
+        'Billing availability checked',
+        details: {
+          'available': _isAvailable,
+          'elapsedMs': queryTimer.elapsedMilliseconds,
+        },
+      );
       if (!_isAvailable) {
         _message = 'Google Play Billing is unavailable. Install CardVault from Google Play and try again.';
+        unawaited(_diagnostics.capture());
         return;
       }
 
@@ -150,9 +170,24 @@ class SupportPurchaseService extends ChangeNotifier
         details: {
           'availableProducts': _products.length,
           'missingProducts': response.notFoundIDs.length,
+          'elapsedMs': queryTimer.elapsedMilliseconds,
+          'returnedProductIds': (_products.map((p) => p.id).toList()..sort())
+              .join(','),
+          'missingProductIds': (response.notFoundIDs.toList()..sort()).join(
+            ',',
+          ),
+          'errorSource': response.error?.source,
+          'errorCode': response.error?.code,
+          'errorMessage': response.error?.message,
         },
       );
+      if (response.notFoundIDs.isNotEmpty ||
+          response.error != null ||
+          _products.isEmpty) {
+        unawaited(_diagnostics.capture());
+      }
     } catch (error, stackTrace) {
+      unawaited(_diagnostics.capture());
       _isAvailable = false;
       _message = 'Could not connect to Google Play. Please try again.';
       AppLogService.instance.recordFailure(

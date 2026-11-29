@@ -13,6 +13,15 @@ class AppRelease {
 
   static const history = [
     AppRelease(
+      version: '1.14.6',
+      buildNumber: 53,
+      date: '29 November 2026',
+      changes: [
+        'Added detailed Google Play diagnostics to help investigate missing support amounts on individual devices.',
+        'Support logs now include product query results, Play Store versions, and install source without account or purchase details.',
+      ],
+    ),
+    AppRelease(
       version: '1.14.5',
       buildNumber: 52,
       date: '26 November 2026',

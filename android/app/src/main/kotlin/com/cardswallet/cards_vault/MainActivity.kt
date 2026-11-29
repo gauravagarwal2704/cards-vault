@@ -215,6 +215,9 @@ class MainActivity: FlutterFragmentActivity() {
             SUPPORT_CHANNEL
         ).setMethodCallHandler { call, result ->
             when (call.method) {
+                "getBillingDiagnostics" -> BillingDiagnostics(applicationContext).collect {
+                    result.success(it)
+                }
                 "getDeviceDetails" -> {
                     try {
                         val stat = StatFs(filesDir.path)

@@ -218,6 +218,9 @@
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
+        <!-- Read only the versions of the two services used for Play Billing. -->
+        <package android:name="com.android.vending" />
+        <package android:name="com.google.android.gms" />
         <intent>
             <action android:name="android.intent.action.SENDTO" />
             <data android:scheme="mailto" />

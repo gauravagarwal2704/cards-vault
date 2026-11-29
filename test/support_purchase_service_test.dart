@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cards_wallet/services/support_purchase_service.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -19,6 +20,7 @@ class _FakeBilling implements InAppPurchase {
   int queries = 0;
   int checkouts = 0;
   int completions = 0;
+  bool emptyCatalog = false;
 
   @override
   Stream<List<PurchaseDetails>> get purchaseStream => updates.stream;
@@ -29,7 +31,10 @@ class _FakeBilling implements InAppPurchase {
   @override
   Future<ProductDetailsResponse> queryProductDetails(Set<String> ids) async {
     queries++;
-    return ProductDetailsResponse(productDetails: [product], notFoundIDs: []);
+    return ProductDetailsResponse(
+      productDetails: emptyCatalog ? [] : [product],
+      notFoundIDs: emptyCatalog ? ids.toList() : [],
+    );
   }
 
   @override
@@ -76,10 +81,51 @@ void main() {
   });
 
   tearDown(() async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('cards_wallet/support'),
+          null,
+        );
     service.dispose();
     await billing.updates.close();
     debugDefaultTargetPlatformOverride = null;
   });
+
+  test(
+    'missing catalog starts diagnostics without blocking loading or refresh',
+    () async {
+      final report = Completer<Map<String, Object>>();
+      var probes = 0;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            const MethodChannel('cards_wallet/support'),
+            (call) async {
+              expect(call.method, 'getBillingDiagnostics');
+              probes++;
+              return report.future;
+            },
+          );
+      billing.emptyCatalog = true;
+      await service.initialize(forceRefresh: true);
+      await Future<void>.delayed(Duration.zero);
+      expect(service.isLoading, isFalse);
+      expect(service.isPurchasing, isFalse);
+      expect(service.products, isEmpty);
+      expect(service.message, contains('Tip options are not available'));
+      expect(probes, 1);
+
+      // A repeated catalog refresh must not create another connection while the
+      // read-only probe is still waiting for Google Play.
+      await service.initialize(forceRefresh: true);
+      expect(probes, 1);
+      report.complete({'probeStatus': 'completed', 'queryResponseCode': 4});
+      await Future<void>.delayed(Duration.zero);
+      billing.emptyCatalog = false;
+      await service.initialize(forceRefresh: true);
+      expect(service.products, hasLength(1));
+      expect(service.message, isNull);
+    },
+  );
 
   for (final productID in ['', 'support_tip_1']) {
     test(

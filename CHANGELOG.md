@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.15.2+55] - 2026-12-03
+
+### Fixed
+- Fixed the burgundy CardVault icon being clipped in the Android app drawer.
+- The welcome screen scrolls when the keyboard opens, keeping Continue reachable on smaller screens.
+
 ## [1.15.1+54] - 2026-12-02
 
 ### Changed

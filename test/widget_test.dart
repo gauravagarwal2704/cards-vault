@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cards_wallet/main.dart';
 import 'package:cards_wallet/models/card_data.dart';
 import 'package:cards_wallet/models/app_release.dart';
+import 'package:cards_wallet/models/app_icon_option.dart';
 import 'package:cards_wallet/models/card_group.dart';
 import 'package:cards_wallet/providers/card_view_provider.dart';
 import 'package:cards_wallet/providers/app_lock_provider.dart';
@@ -678,13 +679,29 @@ void main() {
             widget is Image &&
             widget.image is AssetImage &&
             (widget.image as AssetImage).assetName ==
-                'assets/branding/app_icon_3d.webp',
+                AppIconCatalog.burgundy.assetPath,
       ),
       findsOneWidget,
     );
 
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -1600));
     await tester.pumpAndSettle();
+    expect(find.text('Share with friends'), findsOneWidget);
+    expect(find.text('Rate on Google Play'), findsOneWidget);
+    final feedbackLink = find.byKey(const ValueKey('feedback-support-link'));
+    await tester.ensureVisible(feedbackLink);
+    await tester.pumpAndSettle();
+    await tester.tap(feedbackLink);
+    await tester.pumpAndSettle();
+    expect(find.byType(FeedbackSupportScreen), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('feedback-type-field')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Support Request').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Support Request'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
     await tester.ensureVisible(
       find.byKey(const ValueKey('change-history-link')),
     );

@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.15.0+53] - 2026-12-02
+
+### Added
+- Added Share with friends and Rate on Google Play to Settings.
+- Added a Feedback & support section in Settings for general feedback, bug reports, feature requests, and support requests.
+
 ## [1.14.5+52] - 2026-11-26
 
 ### Changed

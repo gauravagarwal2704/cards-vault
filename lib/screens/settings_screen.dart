@@ -31,6 +31,7 @@ import '../widgets/app_icon_artwork.dart';
 import '../utils/debug_logger.dart';
 import 'appearance_screen.dart';
 import 'developer_options_screen.dart';
+import 'feedback_support_screen.dart';
 import 'privacy_policy_screen.dart';
 import 'change_history_screen.dart';
 import 'support_developer_screen.dart';
@@ -48,6 +49,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   static const String _developerOptionsEnabledKey = 'developer_options_enabled';
   static final Uri _repositoryUrl = Uri.parse(
     'https://github.com/gauravagarwal2704/cards-vault',
+  );
+  static final Uri _playStoreUrl = Uri.https(
+    'play.google.com',
+    '/store/apps/details',
+    {'id': 'com.cardswallet.cards_vault'},
   );
   static final Uri _telegramUrl = Uri.parse('https://t.me/CardVaultApp');
   final SecureCardStorage _cardStorage = SecureCardStorage();
@@ -603,6 +609,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
         .showSnackBar(SnackBar(content: Text('Could not open $destination')));
   }
 
+  Future<void> _shareApp(Rect? origin) async {
+    try {
+      await Share.share(
+        'Get CardVault on Google Play: $_playStoreUrl',
+        sharePositionOrigin: origin,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open the share sheet')),
+      );
+    }
+  }
+
   void _showOpenSourceLicenses() {
     showLicensePage(
       context: context,
@@ -687,6 +707,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           _buildSectionTitle('Data', isDark),
                           const SizedBox(height: AppSpacing.sm),
                           _buildDataSection(isDark),
+                          const SizedBox(height: AppSpacing.xl),
+                          _buildSectionTitle('Feedback & support', isDark),
+                          const SizedBox(height: AppSpacing.sm),
+                          _buildFeedbackSection(),
+                          const SizedBox(height: AppSpacing.xl),
+                          _buildSectionTitle('Share & rate', isDark),
+                          const SizedBox(height: AppSpacing.sm),
+                          _buildShareAndRateSection(),
                           const SizedBox(height: AppSpacing.xl),
                           _buildSectionTitle('About', isDark),
                           const SizedBox(height: AppSpacing.sm),
@@ -1230,13 +1258,67 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Widget _buildFeedbackSection() {
+    return _buildCard(
+      child: _buildSettingsRow(
+        key: const ValueKey('feedback-support-link'),
+        icon: const Icon(Icons.support_agent_outlined),
+        title: 'Contact CardVault',
+        subtitle: 'Send feedback, report a bug, request a feature or get help',
+        trailingIcon: Icons.chevron_right,
+        onTap: () => Navigator.of(context).push<void>(
+          MaterialPageRoute(builder: (_) => const FeedbackSupportScreen()),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildShareAndRateSection() {
+    return _buildCard(
+      child: Column(
+        children: [
+          Builder(
+            builder: (shareContext) => _buildSettingsRow(
+              key: const ValueKey('share-app-link'),
+              icon: const Icon(Icons.share_outlined),
+              title: 'Share with friends',
+              subtitle: 'Share the Google Play link',
+              trailingIcon: Icons.chevron_right,
+              onTap: () {
+                final box = shareContext.findRenderObject();
+                _shareApp(
+                  box is RenderBox && box.hasSize
+                      ? box.localToGlobal(Offset.zero) & box.size
+                      : null,
+                );
+              },
+            ),
+          ),
+          const Divider(height: 1),
+          _buildSettingsRow(
+            key: const ValueKey('rate-app-link'),
+            icon: SvgPicture.asset(
+              'assets/branding/google_play.svg',
+              width: 24,
+              height: 24,
+            ),
+            title: 'Rate on Google Play',
+            subtitle: 'Open the CardVault listing',
+            trailingIcon: Icons.open_in_new,
+            onTap: () => _openExternalLink(_playStoreUrl, 'Google Play'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildAboutSection() {
     return _buildCard(
       child: Column(
         children: [
-          _buildAboutRow(
+          _buildSettingsRow(
             key: const ValueKey('change-history-link'),
-            icon: Icons.history_rounded,
+            icon: const Icon(Icons.history_rounded),
             title: 'Change history',
             subtitle: 'See what changed in each version',
             trailingIcon: Icons.chevron_right,
@@ -1245,9 +1327,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const Divider(height: 1),
-          _buildAboutRow(
+          _buildSettingsRow(
             key: const ValueKey('privacy-policy-link'),
-            icon: Icons.privacy_tip_outlined,
+            icon: const Icon(Icons.privacy_tip_outlined),
             title: 'Privacy policy',
             subtitle:
                 'gauravagarwal2704.github.io/cards-vault/privacy-policy.html',
@@ -1255,9 +1337,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onTap: _showPrivacyPolicy,
           ),
           const Divider(height: 1),
-          _buildAboutRow(
+          _buildSettingsRow(
             key: const ValueKey('open-source-licenses-link'),
-            icon: Icons.article_outlined,
+            icon: const Icon(Icons.article_outlined),
             title: 'Open-source licenses',
             subtitle: 'Libraries and licenses used by CardVault',
             trailingIcon: Icons.chevron_right,
@@ -1268,9 +1350,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Widget _buildAboutRow({
+  Widget _buildSettingsRow({
     required Key key,
-    required IconData icon,
+    required Widget icon,
     required String title,
     required String subtitle,
     required IconData trailingIcon,
@@ -1286,7 +1368,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         padding: const EdgeInsets.all(16),
         child: Row(
           children: [
-            Icon(icon, color: secondary),
+            IconTheme.merge(
+              data: IconThemeData(color: secondary),
+              child: icon,
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(

@@ -13,6 +13,15 @@ class AppRelease {
 
   static const history = [
     AppRelease(
+      version: '1.15.0',
+      buildNumber: 53,
+      date: '2 December 2026',
+      changes: [
+        'Added Share with friends and Rate on Google Play to Settings.',
+        'Added a Feedback & support section in Settings for general feedback, bug reports, feature requests, and support requests.',
+      ],
+    ),
+    AppRelease(
       version: '1.14.5',
       buildNumber: 52,
       date: '26 November 2026',

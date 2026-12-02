@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.15.3+56] - 2026-12-02
+
+### Fixed
+- Card snapshots include the saved CVV in a labeled row below the card.
+- Share options have field icons and highlight when selected. The options fit their labels and wrap to the next row.
+
 ## [1.15.2+55] - 2026-12-02
 
 ### Changed

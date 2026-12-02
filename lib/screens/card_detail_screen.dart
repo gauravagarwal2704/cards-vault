@@ -491,6 +491,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
     await showDialog<void>(
       context: sheetContext,
       builder: (context) => _CardSnapshotDialog(
+        securityCode: details[_CardDetailField.cvv],
         card: _buildCardFace(
           context,
           details: details,
@@ -627,7 +628,6 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
               scheme.primaryContainer;
     final number = details[_CardDetailField.number];
     final expiry = details[_CardDetailField.expiry];
-    final cvv = sharing ? details[_CardDetailField.cvv] : null;
     var overlays = _card.effectiveOverlayVisibility;
     if (details.containsKey(_CardDetailField.number)) {
       overlays = overlays.withVisible(CardOverlay.cardNumber, true);
@@ -668,7 +668,6 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
           cardNumber: number ?? _card.maskedCardNumber,
           cardholderName: cardholderName ?? '—',
           expiryDate: expiry ?? CardData.hiddenExpiryDate,
-          securityCode: cvv?.isNotEmpty == true ? cvv : null,
           backgroundColor: primaryColor,
           foregroundColor: textColor,
         ),
@@ -1002,9 +1001,10 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
 }
 
 class _CardSnapshotDialog extends StatefulWidget {
-  const _CardSnapshotDialog({required this.card});
+  const _CardSnapshotDialog({required this.card, required this.securityCode});
 
   final Widget card;
+  final String? securityCode;
 
   @override
   State<_CardSnapshotDialog> createState() => _CardSnapshotDialogState();
@@ -1061,6 +1061,9 @@ class _CardSnapshotDialogState extends State<_CardSnapshotDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final securityCode = widget.securityCode?.trim();
+
     return PopScope(
       canPop: !_isSharing,
       child: Dialog(
@@ -1079,7 +1082,35 @@ class _CardSnapshotDialogState extends State<_CardSnapshotDialog> {
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
                 ),
-                RepaintBoundary(key: _snapshotKey, child: widget.card),
+                RepaintBoundary(
+                  key: _snapshotKey,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerHigh,
+                      borderRadius: AppShapes.largeRadius,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        widget.card,
+                        if (securityCode != null && securityCode.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.md,
+                              vertical: AppSpacing.sm,
+                            ),
+                            child: Text(
+                              'CVV $securityCode',
+                              style: AppTypography.mono(
+                                color: scheme.onSurface,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
                 const Padding(
                   padding: EdgeInsets.fromLTRB(24, 16, 24, 0),
                   child: Text(
@@ -1410,58 +1441,55 @@ class _ShareBottomSheetState extends State<_ShareBottomSheet> {
         final choices = [
           _buildShareOption(
             'Card number',
+            Icons.credit_card_outlined,
             _shareCardNumber,
             (value) => setState(() => _shareCardNumber = value),
           ),
           _buildShareOption(
             'Expiry',
+            Icons.calendar_today_outlined,
             _shareExpiry,
             (value) => setState(() => _shareExpiry = value),
           ),
           _buildShareOption(
             'CVV',
+            Icons.lock_outline,
             _shareCvv,
             (value) => setState(() => _shareCvv = value),
           ),
           _buildShareOption(
             'Name',
+            Icons.person_outline,
             _shareCardholder,
             (value) => setState(() => _shareCardholder = value),
           ),
           if (available?[0] == true)
             _buildShareOption(
               'Account number',
+              Icons.account_balance_outlined,
               _shareAccountNumber,
               (value) => setState(() => _shareAccountNumber = value),
             ),
           if (available?[1] == true)
             _buildShareOption(
               'IFSC code',
+              Icons.tag,
               _shareIfscCode,
               (value) => setState(() => _shareIfscCode = value),
             ),
           if (available?[2] == true)
             _buildShareOption(
               'UPI ID',
+              Icons.qr_code,
               _shareUpiId,
               (value) => setState(() => _shareUpiId = value),
             ),
         ];
 
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            final width = _useSingleColumn(context, constraints.maxWidth)
-                ? constraints.maxWidth
-                : (constraints.maxWidth - AppSpacing.xs) / 2;
-            return Wrap(
-              spacing: AppSpacing.xs,
-              runSpacing: AppSpacing.xxs,
-              children: [
-                for (final choice in choices)
-                  SizedBox(width: width, child: choice),
-              ],
-            );
-          },
+        return Wrap(
+          spacing: AppSpacing.xs,
+          runSpacing: AppSpacing.xxs,
+          children: choices,
         );
       },
     );
@@ -1469,14 +1497,40 @@ class _ShareBottomSheetState extends State<_ShareBottomSheet> {
 
   Widget _buildShareOption(
     String label,
+    IconData icon,
     bool selected,
     ValueChanged<bool> onSelected,
   ) {
+    final scheme = Theme.of(context).colorScheme;
+    final foreground = _isBusy
+        ? scheme.onSurface.withValues(alpha: 0.38)
+        : selected
+        ? scheme.onPrimary
+        : scheme.onSurface;
     return FilterChip(
-      label: SizedBox(width: double.infinity, child: Text(label)),
+      label: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 18, color: foreground),
+          const SizedBox(width: AppSpacing.xs),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+      labelStyle: AppTypography.label(color: foreground),
       selected: selected,
+      selectedColor: scheme.primary,
+      side: BorderSide(
+        color: selected ? scheme.primary : scheme.outlineVariant,
+      ),
       onSelected: _isBusy ? null : onSelected,
-      showCheckmark: true,
+      showCheckmark: false,
       shape: AppShapes.pill,
       labelPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
     );

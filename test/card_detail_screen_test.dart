@@ -182,7 +182,6 @@ void main() {
       expect(copied, ['4111111111111111', '12/30', '123']);
       expect(face().cardNumber, '•••• •••• •••• 1111');
       expect(face().expiryDate, CardData.hiddenExpiryDate);
-      expect(face().securityCode, isNull);
       expect(find.text('123'), findsNothing);
 
       final showNumber = find.byTooltip('Show Card Number');
@@ -220,7 +219,6 @@ void main() {
     await tester.tap(showCvv);
     await tester.pumpAndSettle();
     expect(find.text('123'), findsOneWidget);
-    expect(face().securityCode, isNull);
 
     await tester.tap(find.byTooltip('Hide Security code'));
     await tester.pumpAndSettle();
@@ -231,13 +229,11 @@ void main() {
     expect(face().cardNumber, '4111 1111 1111 1111');
     expect(face().expiryDate, '12/30');
     expect(find.text('123'), findsOneWidget);
-    expect(face().securityCode, isNull);
 
     await tester.tap(find.byTooltip('Hide all card details'));
     await tester.pumpAndSettle();
     expect(face().cardNumber, '•••• •••• •••• 1111');
     expect(face().expiryDate, CardData.hiddenExpiryDate);
-    expect(face().securityCode, isNull);
     expect(find.byTooltip('Show Expiry Date'), findsOneWidget);
   });
 
@@ -254,7 +250,8 @@ void main() {
     await tester.pumpAndSettle();
 
     final number = find.widgetWithText(FilterChip, 'Card number');
-    final expiry = find.widgetWithText(FilterChip, 'Expiry');
+    final cvv = find.widgetWithText(FilterChip, 'CVV');
+    final upi = find.widgetWithText(FilterChip, 'UPI ID');
     final primary = find.widgetWithText(FilledButton, 'Share selected details');
     final snapshot = find.widgetWithText(OutlinedButton, 'Share snapshot');
     final encrypted = find.widgetWithText(
@@ -262,15 +259,37 @@ void main() {
       'Share encrypted file',
     );
 
-    expect(find.byType(FilterChip), findsNWidgets(7));
-    expect(tester.getTopLeft(number).dy, tester.getTopLeft(expiry).dy);
+    const expectedIcons = {
+      'Card number': Icons.credit_card_outlined,
+      'Expiry': Icons.calendar_today_outlined,
+      'CVV': Icons.lock_outline,
+      'Name': Icons.person_outline,
+      'Account number': Icons.account_balance_outlined,
+      'IFSC code': Icons.tag,
+      'UPI ID': Icons.qr_code,
+    };
+    expect(find.byType(FilterChip), findsNWidgets(expectedIcons.length));
+    for (final entry in expectedIcons.entries) {
+      final pill = find.widgetWithText(FilterChip, entry.key);
+      expect(
+        find.descendant(of: pill, matching: find.byIcon(entry.value)),
+        findsOneWidget,
+      );
+      final label = tester.widget<Text>(
+        find.descendant(of: pill, matching: find.text(entry.key)),
+      );
+      expect(label.maxLines, 1);
+      expect(label.softWrap, isFalse);
+    }
+    final numberSize = tester.getSize(number);
+    expect(numberSize.width, greaterThan(tester.getSize(cvv).width));
     expect(
-      tester.getTopLeft(number).dx,
-      lessThan(tester.getTopLeft(expiry).dx),
+      tester.getTopLeft(upi).dy,
+      greaterThan(tester.getTopLeft(number).dy),
     );
     expect(
       tester.getTopLeft(primary).dy,
-      greaterThan(tester.getBottomLeft(expiry).dy),
+      greaterThan(tester.getBottomLeft(upi).dy),
     );
     expect(
       tester.getTopLeft(snapshot).dy,
@@ -282,7 +301,17 @@ void main() {
 
     await tester.tap(number);
     await tester.pumpAndSettle();
-    expect(tester.widget<FilterChip>(number).selected, isTrue);
+    final selectedNumber = tester.widget<FilterChip>(number);
+    expect(selectedNumber.selected, isTrue);
+    expect(
+      find.descendant(
+        of: number,
+        matching: find.byIcon(Icons.credit_card_outlined),
+      ),
+      findsOneWidget,
+    );
+    expect(selectedNumber.showCheckmark, isFalse);
+    expect(tester.getSize(number), numberSize);
     expect(tester.widget<FilledButton>(primary).onPressed, isNotNull);
     await tester.tap(number);
     await tester.pumpAndSettle();
@@ -335,15 +364,30 @@ void main() {
       await tester.tap(find.text('Share snapshot'));
       await tester.pumpAndSettle();
 
-      final snapshot = tester.widget<WalletCardFace>(
-        find.descendant(
-          of: find.byType(Dialog),
-          matching: find.byType(WalletCardFace),
+      final capture = find.descendant(
+        of: find.byType(Dialog),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is RepaintBoundary && widget.key is GlobalKey,
         ),
       );
+      final face = find.descendant(
+        of: capture,
+        matching: find.byType(WalletCardFace),
+      );
+      final cvv = find.descendant(of: capture, matching: find.text('CVV 123'));
+      expect(cvv, findsOneWidget);
+      expect(
+        tester.getTopLeft(cvv).dy,
+        greaterThanOrEqualTo(tester.getBottomLeft(face).dy),
+      );
+      expect(
+        tester.getRect(capture).contains(tester.getBottomRight(cvv)),
+        isTrue,
+      );
+      final captureHeight = tester.getSize(capture).height;
+      final snapshot = tester.widget<WalletCardFace>(face);
       expect(snapshot.cardNumber, '4111 1111 1111 1111');
       expect(snapshot.expiryDate, '12/30');
-      expect(snapshot.securityCode, '123');
       expect(snapshot.cardholderName, 'Test User');
       expect(find.text('Share image'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -357,12 +401,16 @@ void main() {
         await shareFuture.timeout(const Duration(seconds: 5));
       });
       expect(sharedImage?.take(8), [137, 80, 78, 71, 13, 10, 26, 10]);
+      expect(
+        ByteData.sublistView(sharedImage!).getUint32(20),
+        (captureHeight * 3).ceil(),
+      );
       expect(stagedImage?.existsSync(), isFalse);
       await tester.pumpAndSettle();
       final detail = tester.widget<WalletCardFace>(find.byType(WalletCardFace));
       expect(detail.cardNumber, '•••• •••• •••• 1111');
       expect(detail.expiryDate, CardData.hiddenExpiryDate);
-      expect(detail.securityCode, isNull);
+      expect(find.text('CVV 123'), findsNothing);
     },
   );
 

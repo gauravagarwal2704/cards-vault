@@ -31,6 +31,7 @@ import '../theme/app_typography.dart';
 import '../theme/app_motion.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
+import '../theme/app_shapes.dart';
 
 enum _CardDetailField {
   number('Card Number', 'Card number'),
@@ -469,7 +470,14 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+      useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppShapes.radiusExtraLarge),
+        ),
+      ),
       builder: (context) =>
           _ShareBottomSheet(card: _card, showSnapshot: _showCardSnapshot),
     );
@@ -1130,7 +1138,27 @@ class _ShareBottomSheetState extends State<_ShareBottomSheet> {
   bool _isExportingFile = false;
   bool _isPreparingSnapshot = false;
 
+  late final _availableBankFields = Future.wait([
+    _hasSavedValue(widget.card.getDecryptedAccountNumber()),
+    _hasSavedValue(widget.card.getDecryptedIfscCode()),
+    _hasSavedValue(widget.card.getDecryptedUpiId()),
+  ]);
+
+  bool get _hasSelectedDetails =>
+      _shareCardNumber ||
+      _shareExpiry ||
+      _shareCvv ||
+      _shareCardholder ||
+      _shareAccountNumber ||
+      _shareIfscCode ||
+      _shareUpiId;
+
   bool get _isBusy => _isLoading || _isExportingFile || _isPreparingSnapshot;
+
+  Future<bool> _hasSavedValue(Future<String?> value) => value.then(
+    (text) => text?.isNotEmpty == true,
+    onError: (Object _) => false,
+  );
 
   Future<bool> _authorize(ProtectedAction action, String reason) async {
     final authentication =
@@ -1233,21 +1261,6 @@ class _ShareBottomSheetState extends State<_ShareBottomSheet> {
   }
 
   Future<void> _shareDetails() async {
-    if (!_shareCardNumber &&
-        !_shareExpiry &&
-        !_shareCvv &&
-        !_shareCardholder &&
-        !_shareAccountNumber &&
-        !_shareIfscCode &&
-        !_shareUpiId) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please select at least one detail to share'),
-        ),
-      );
-      return;
-    }
-
     final authenticated = await _authorize(
       ProtectedAction.shareCardDetails,
       'Authenticate to share the selected protected card details',
@@ -1336,210 +1349,216 @@ class _ShareBottomSheetState extends State<_ShareBottomSheet> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHigh,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(context).size.height * 0.85,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: scheme.onSurfaceVariant.withValues(alpha: 0.4),
-                  borderRadius: BorderRadius.circular(2),
-                ),
+    return SafeArea(
+      top: false,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            0,
+            AppSpacing.lg,
+            AppSpacing.xl,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Share Card Details',
+                style: AppTypography.pageTitle(color: scheme.onSurface)
+                    .copyWith(fontSize: 22),
               ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              'Share Card Details',
-              style: AppTypography.pageTitle(color: scheme.onSurface)
-                  .copyWith(fontSize: 22),
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: _isBusy ? null : _previewSnapshot,
-                icon: const Icon(Icons.image_outlined),
-                label: Text(
-                  _isPreparingSnapshot
-                      ? 'Preparing snapshot…'
-                      : 'Share card snapshot',
-                ),
+              const SizedBox(height: AppSpacing.xxs),
+              Text(
+                'Choose what to share',
+                style: AppTypography.subtitle(color: scheme.onSurfaceVariant),
               ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Select the details you want to share',
-              style: AppTypography.subtitle(color: scheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: 20),
-            _buildShareOption(
-              'Card Number',
-              Icons.credit_card,
-              _shareCardNumber,
-              (value) => setState(() => _shareCardNumber = value ?? false),
-            ),
-            _buildShareOption(
-              'Expiry Date',
-              Icons.calendar_today,
-              _shareExpiry,
-              (value) => setState(() => _shareExpiry = value ?? false),
-            ),
-            _buildShareOption(
-              'CVV',
-              Icons.lock_outline,
-              _shareCvv,
-              (value) => setState(() => _shareCvv = value ?? false),
-            ),
-            _buildShareOption(
-              'Cardholder Name',
-              Icons.person_outline,
-              _shareCardholder,
-              (value) => setState(() => _shareCardholder = value ?? false),
-            ),
-            FutureBuilder<String?>(
-              future: widget.card.getDecryptedAccountNumber(),
-              builder: (context, snapshot) {
-                if (snapshot.data == null) return const SizedBox.shrink();
-                return _buildShareOption(
-                  'Account Number',
-                  Icons.account_balance_wallet,
-                  _shareAccountNumber,
-                  (value) =>
-                      setState(() => _shareAccountNumber = value ?? false),
-                );
-              },
-            ),
-            FutureBuilder<String?>(
-              future: widget.card.getDecryptedIfscCode(),
-              builder: (context, snapshot) {
-                if (snapshot.data == null) return const SizedBox.shrink();
-                return _buildShareOption(
-                  'IFSC Code',
-                  Icons.code,
-                  _shareIfscCode,
-                  (value) => setState(() => _shareIfscCode = value ?? false),
-                );
-              },
-            ),
-            FutureBuilder<String?>(
-              future: widget.card.getDecryptedUpiId(),
-              builder: (context, snapshot) {
-                if (snapshot.data == null) return const SizedBox.shrink();
-                return _buildShareOption(
-                  'UPI ID',
-                  Icons.qr_code,
-                  _shareUpiId,
-                  (value) => setState(() => _shareUpiId = value ?? false),
-                );
-              },
-            ),
-            const SizedBox(height: 24),
-            SizedBox(
-              width: double.infinity,
-              height: 54,
-              child: FilledButton.icon(
-                onPressed: _isBusy ? null : _shareDetails,
+              const SizedBox(height: AppSpacing.md),
+              _buildFieldChoices(),
+              const SizedBox(height: AppSpacing.lg),
+              FilledButton.icon(
+                onPressed: _isBusy || !_hasSelectedDetails
+                    ? null
+                    : _shareDetails,
                 icon: _isLoading
-                    ? SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(
-                          color: scheme.onPrimary,
-                          strokeWidth: 2,
-                        ),
+                    ? const SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.share_outlined),
                 label: const Text('Share selected details'),
               ),
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              height: 54,
-              child: OutlinedButton(
-                onPressed: _isBusy ? null : _shareCardFile,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: scheme.primary,
-                ),
-                child: _isExportingFile
-                    ? SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(
-                          color: scheme.primary,
-                          strokeWidth: 2,
-                        ),
-                      )
-                    : Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.ios_share, size: 20),
-                          const SizedBox(width: 8),
-                          Flexible(
-                            child: Text(
-                              'Share Full Card File',
-                              style: AppTypography.button(
-                                fontSize: 16,
-                                color: scheme.primary,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Sends an encrypted file with all details, notes and photos that the '
-              'recipient can import into CardVault.',
-              style: AppTypography.caption(color: scheme.onSurfaceVariant),
-            ),
-          ],
+              const SizedBox(height: AppSpacing.lg),
+              const Divider(height: 1),
+              const SizedBox(height: AppSpacing.lg),
+              _buildOtherActions(),
+            ],
+          ),
         ),
       ),
     );
   }
 
+  Widget _buildFieldChoices() {
+    return FutureBuilder<List<bool>>(
+      future: _availableBankFields,
+      builder: (context, snapshot) {
+        final available = snapshot.data;
+        final choices = [
+          _buildShareOption(
+            'Card number',
+            _shareCardNumber,
+            (value) => setState(() => _shareCardNumber = value),
+          ),
+          _buildShareOption(
+            'Expiry',
+            _shareExpiry,
+            (value) => setState(() => _shareExpiry = value),
+          ),
+          _buildShareOption(
+            'CVV',
+            _shareCvv,
+            (value) => setState(() => _shareCvv = value),
+          ),
+          _buildShareOption(
+            'Name',
+            _shareCardholder,
+            (value) => setState(() => _shareCardholder = value),
+          ),
+          if (available?[0] == true)
+            _buildShareOption(
+              'Account number',
+              _shareAccountNumber,
+              (value) => setState(() => _shareAccountNumber = value),
+            ),
+          if (available?[1] == true)
+            _buildShareOption(
+              'IFSC code',
+              _shareIfscCode,
+              (value) => setState(() => _shareIfscCode = value),
+            ),
+          if (available?[2] == true)
+            _buildShareOption(
+              'UPI ID',
+              _shareUpiId,
+              (value) => setState(() => _shareUpiId = value),
+            ),
+        ];
+
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final width = _useSingleColumn(context, constraints.maxWidth)
+                ? constraints.maxWidth
+                : (constraints.maxWidth - AppSpacing.xs) / 2;
+            return Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xxs,
+              children: [
+                for (final choice in choices)
+                  SizedBox(width: width, child: choice),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
   Widget _buildShareOption(
     String label,
-    IconData icon,
-    bool value,
-    ValueChanged<bool?> onChanged,
+    bool selected,
+    ValueChanged<bool> onSelected,
   ) {
+    return FilterChip(
+      label: SizedBox(width: double.infinity, child: Text(label)),
+      selected: selected,
+      onSelected: _isBusy ? null : onSelected,
+      showCheckmark: true,
+      shape: AppShapes.pill,
+      labelPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
+    );
+  }
+
+  bool _useSingleColumn(BuildContext context, double width) =>
+      width < 250 || MediaQuery.textScalerOf(context).scale(14) > 22;
+
+  Widget _buildOtherActions() {
+    final snapshot = _buildShareAction(
+      title: 'Share snapshot',
+      description: 'Preview an image with full card details',
+      icon: Icons.image_outlined,
+      busy: _isPreparingSnapshot,
+      onPressed: _previewSnapshot,
+    );
+    final encryptedFile = _buildShareAction(
+      title: 'Share encrypted file',
+      description: 'Send a password-protected CardVault backup',
+      icon: Icons.lock_outline,
+      busy: _isExportingFile,
+      onPressed: _shareCardFile,
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (_useSingleColumn(context, constraints.maxWidth)) {
+          return Column(
+            spacing: AppSpacing.sm,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [snapshot, encryptedFile],
+          );
+        }
+        return IntrinsicHeight(
+          child: Row(
+            spacing: AppSpacing.sm,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: snapshot),
+              Expanded(child: encryptedFile),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildShareAction({
+    required String title,
+    required String description,
+    required IconData icon,
+    required bool busy,
+    required VoidCallback onPressed,
+  }) {
     final scheme = Theme.of(context).colorScheme;
-    return Material(
-      type: MaterialType.transparency,
-      child: CheckboxListTile(
-        value: value,
-        onChanged: onChanged,
-        title: Row(
-          children: [
-            Icon(icon, size: 20, color: scheme.onSurfaceVariant),
-            const SizedBox(width: 12),
-            Flexible(
-              child: Text(
-                label,
-                style: AppTypography.listItem(color: scheme.onSurface),
-              ),
-            ),
-          ],
+    return OutlinedButton(
+      onPressed: _isBusy ? null : onPressed,
+      style: OutlinedButton.styleFrom(
+        shape: AppShapes.medium,
+        alignment: Alignment.topCenter,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: AppSpacing.md,
         ),
-        contentPadding: EdgeInsets.zero,
-        controlAffinity: ListTileControlAffinity.trailing,
-        activeColor: scheme.primary,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(busy ? Icons.hourglass_empty_rounded : icon),
+          const SizedBox(height: AppSpacing.xs),
+          Text(title, textAlign: TextAlign.center),
+          const SizedBox(height: AppSpacing.xxs),
+          Text(
+            description,
+            textAlign: TextAlign.center,
+            style: AppTypography.caption(
+              color: _isBusy
+                  ? scheme.onSurface.withValues(alpha: 0.38)
+                  : scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
       ),
     );
   }

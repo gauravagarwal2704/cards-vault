@@ -241,6 +241,60 @@ void main() {
     expect(find.byTooltip('Show Expiry Date'), findsOneWidget);
   });
 
+  testWidgets('share drawer places field choices above the three actions', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 650);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_testApp(hasAdditionalInfo: true));
+    await tester.tap(find.text('Open card'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Share card'));
+    await tester.pumpAndSettle();
+
+    final number = find.widgetWithText(FilterChip, 'Card number');
+    final expiry = find.widgetWithText(FilterChip, 'Expiry');
+    final primary = find.widgetWithText(FilledButton, 'Share selected details');
+    final snapshot = find.widgetWithText(OutlinedButton, 'Share snapshot');
+    final encrypted = find.widgetWithText(
+      OutlinedButton,
+      'Share encrypted file',
+    );
+
+    expect(find.byType(FilterChip), findsNWidgets(7));
+    expect(tester.getTopLeft(number).dy, tester.getTopLeft(expiry).dy);
+    expect(
+      tester.getTopLeft(number).dx,
+      lessThan(tester.getTopLeft(expiry).dx),
+    );
+    expect(
+      tester.getTopLeft(primary).dy,
+      greaterThan(tester.getBottomLeft(expiry).dy),
+    );
+    expect(
+      tester.getTopLeft(snapshot).dy,
+      greaterThan(tester.getBottomLeft(primary).dy),
+    );
+    expect(tester.getTopLeft(snapshot).dy, tester.getTopLeft(encrypted).dy);
+    expect(tester.getSize(snapshot), tester.getSize(encrypted));
+    expect(tester.widget<FilledButton>(primary).onPressed, isNull);
+
+    await tester.tap(number);
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilterChip>(number).selected, isTrue);
+    expect(tester.widget<FilledButton>(primary).onPressed, isNotNull);
+    await tester.tap(number);
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(primary).onPressed, isNull);
+
+    await tester.ensureVisible(encrypted);
+    await tester.tap(encrypted);
+    await tester.pumpAndSettle();
+    expect(find.text('Share Card File'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'sharing the unmasked preview sends a PNG and keeps the details masked',
     (tester) async {
@@ -278,7 +332,7 @@ void main() {
 
       await tester.tap(find.byTooltip('Share card'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Share card snapshot'));
+      await tester.tap(find.text('Share snapshot'));
       await tester.pumpAndSettle();
 
       final snapshot = tester.widget<WalletCardFace>(

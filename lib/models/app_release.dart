@@ -13,6 +13,14 @@ class AppRelease {
 
   static const history = [
     AppRelease(
+      version: '1.15.2',
+      buildNumber: 55,
+      date: '2 December 2026',
+      changes: [
+        'The card share drawer puts field choices and the main share button above separate snapshot and encrypted file actions.',
+      ],
+    ),
+    AppRelease(
       version: '1.15.1',
       buildNumber: 54,
       date: '2 December 2026',

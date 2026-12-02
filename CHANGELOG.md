@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.15.2+55] - 2026-12-02
+
+### Changed
+- The card share drawer puts field choices and the main share button above separate snapshot and encrypted file actions.
+
 ## [1.15.1+54] - 2026-12-02
 
 ### Fixed

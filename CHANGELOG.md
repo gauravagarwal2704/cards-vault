@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.15.0+53] - 2026-12-02
+
+### Added
+- Customize the home carousel’s swipe feel, card spacing, and card size. Your choices are saved automatically.
+
 ## [1.14.5+52] - 2026-11-26
 
 ### Changed

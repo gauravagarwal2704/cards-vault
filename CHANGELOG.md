@@ -1,21 +1,28 @@
 # Changelog
 
-## [1.14.8+55] - 2026-12-02
+## [1.14.9+56] - 2026-12-02
 
 ### Changed
 - Added official logos for 14 banks and card providers, including a full card-preview logo for Nainital Bank.
 - Moved the plus pill to the end of the bank choices when adding or editing a card.
 
-## [1.14.7+54] - 2026-12-02
+## [1.14.8+55] - 2026-12-02
 
 ### Changed
 - The plus pill beside the bank choices opens the full bank list when adding or editing a card.
 
-## [1.14.6+53] - 2026-12-02
+## [1.14.7+54] - 2026-12-02
 
 ### Added
 - Added a plus button that opens the searchable bank list when adding or editing a card.
 - Added Slice Small Finance Bank, seven other small finance banks, NSDL Payments Bank, and three non-bank card providers.
+
+## [1.14.6+53] - 2026-11-29
+
+### Fixed
+- Regenerated the burgundy runtime icon from its high-resolution master at 768 × 768, reducing it from 138,792 to 20,786 bytes while retaining the existing asset limits.
+- Updated the Settings test to expect the burgundy default icon.
+- Renewed the scanner source review against Stripe v23.26.0 with a dated decision record; retained the pinned offline runtime and the 90-day review requirement.
 
 ## [1.14.5+52] - 2026-11-26
 

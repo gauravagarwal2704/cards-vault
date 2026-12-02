@@ -13,8 +13,8 @@ class AppRelease {
 
   static const history = [
     AppRelease(
-      version: '1.14.8',
-      buildNumber: 55,
+      version: '1.14.9',
+      buildNumber: 56,
       date: '2 December 2026',
       changes: [
         'Added official logos for 14 banks and card providers, including a full card-preview logo for Nainital Bank.',
@@ -22,20 +22,28 @@ class AppRelease {
       ],
     ),
     AppRelease(
-      version: '1.14.7',
-      buildNumber: 54,
+      version: '1.14.8',
+      buildNumber: 55,
       date: '2 December 2026',
       changes: [
         'The plus pill beside the bank choices opens the full bank list when adding or editing a card.',
       ],
     ),
     AppRelease(
-      version: '1.14.6',
-      buildNumber: 53,
+      version: '1.14.7',
+      buildNumber: 54,
       date: '2 December 2026',
       changes: [
         'Added a plus button that opens the searchable bank list when adding or editing a card.',
         'Added Slice Small Finance Bank, seven other small finance banks, NSDL Payments Bank, and three non-bank card providers.',
+      ],
+    ),
+    AppRelease(
+      version: '1.14.6',
+      buildNumber: 53,
+      date: '29 November 2026',
+      changes: [
+        'Reduced the burgundy icon download size while keeping its artwork sharp.',
       ],
     ),
     AppRelease(

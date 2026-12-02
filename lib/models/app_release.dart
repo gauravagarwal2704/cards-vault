@@ -14,10 +14,18 @@ class AppRelease {
   static const history = [
     AppRelease(
       version: '1.15.0',
-      buildNumber: 53,
+      buildNumber: 54,
       date: '2 December 2026',
       changes: [
         'Customize the home carousel’s swipe feel, card spacing, and card size. Your choices are saved automatically.',
+      ],
+    ),
+    AppRelease(
+      version: '1.14.6',
+      buildNumber: 53,
+      date: '29 November 2026',
+      changes: [
+        'Reduced the burgundy icon download size while keeping its artwork sharp.',
       ],
     ),
     AppRelease(

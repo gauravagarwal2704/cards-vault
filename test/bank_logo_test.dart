@@ -7,6 +7,62 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('official issuer logos load in compact and card previews', (
+    tester,
+  ) async {
+    final issuers = Banks.all
+        .where((bank) => bank.logoPathLarge?.endsWith('.webp') == true)
+        .toList();
+    expect(issuers, hasLength(14));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: Wrap(
+              children: [
+                for (final bank in issuers) ...[
+                  BankLogo(bank: bank, size: 18),
+                  BankLogo(
+                    bank: bank,
+                    size: 30,
+                    useSmall: false,
+                    maxWidth: 96,
+                    foregroundColor: Colors.white,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final logos = tester.widgetList<Image>(find.byType(Image)).toList();
+    expect(logos, hasLength(28));
+    for (var i = 0; i < issuers.length; i++) {
+      final compact = logos[i * 2];
+      final card = logos[i * 2 + 1];
+      expect((compact.image as AssetImage).assetName, issuers[i].logoPathSmall);
+      expect((card.image as AssetImage).assetName, issuers[i].logoPathLarge);
+      expect(card.color, isNull);
+      expect(card.width, lessThanOrEqualTo(96));
+    }
+    await tester.runAsync(() async {
+      final context = tester.element(find.byType(Image).first);
+      for (final provider in logos.map((logo) => logo.image).toSet()) {
+        await precacheImage(
+          provider,
+          context,
+          onError: (error, stackTrace) =>
+              fail('Could not load issuer logo: $error'),
+        );
+      }
+    });
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
   Future<SvgPicture> pumpIciciLogo(
     WidgetTester tester,
     Color backgroundColor,

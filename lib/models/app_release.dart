@@ -13,6 +13,15 @@ class AppRelease {
 
   static const history = [
     AppRelease(
+      version: '1.14.8',
+      buildNumber: 55,
+      date: '2 December 2026',
+      changes: [
+        'Added official logos for 14 banks and card providers, including a full card-preview logo for Nainital Bank.',
+        'Moved the plus pill to the end of the bank choices when adding or editing a card.',
+      ],
+    ),
+    AppRelease(
       version: '1.14.7',
       buildNumber: 54,
       date: '2 December 2026',

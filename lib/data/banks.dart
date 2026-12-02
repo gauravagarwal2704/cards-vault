@@ -10,6 +10,7 @@ class BankInfo {
   final String? logoPath;
   final String? logoPathSmall;
   final String? logoPathLarge;
+  final double? logoAspectRatio;
 
   const BankInfo({
     required this.id,
@@ -21,18 +22,23 @@ class BankInfo {
     this.logoPath,
     this.logoPathSmall,
     this.logoPathLarge,
+    this.logoAspectRatio,
   });
 
-  const BankInfo._withoutLogo({
+  const BankInfo._officialLogo({
     required this.id,
     required this.name,
     required this.shortName,
-  }) : primaryColor = const Color(0xFF475569),
-       secondaryColor = const Color(0xFF334155),
-       isPopular = false,
+    required this.logoAspectRatio,
+    this.primaryColor = const Color(0xFF475569),
+    this.secondaryColor = const Color(0xFF334155),
+    bool hasCompactLogo = true,
+  }) : isPopular = false,
        logoPath = null,
-       logoPathSmall = null,
-       logoPathLarge = null;
+       logoPathSmall = hasCompactLogo
+           ? 'assets/banks-logo-small/$id.webp'
+           : 'assets/banks-logo-large/$id.webp',
+       logoPathLarge = 'assets/banks-logo-large/$id.webp';
 }
 
 class Banks {
@@ -193,14 +199,13 @@ class Banks {
       logoPathSmall: 'assets/banks-logo-small/karnataka.svg',
       logoPathLarge: 'assets/banks-logo-large/karnataka.svg',
     ),
-    BankInfo(
+    BankInfo._officialLogo(
       id: 'karurvysya',
       name: 'Karur Vysya Bank',
       shortName: 'KVB',
+      logoAspectRatio: 81 / 83,
       primaryColor: Color(0xFF7B2D84),
       secondaryColor: Color(0xFF5C2263),
-      logoPathSmall: 'assets/banks-logo-small/dummy.svg',
-      logoPathLarge: 'assets/banks-logo-small/dummy.svg',
     ),
     BankInfo(
       id: 'southindian',
@@ -229,14 +234,13 @@ class Banks {
       logoPathSmall: 'assets/banks-logo-small/jk.svg',
       logoPathLarge: 'assets/banks-logo-large/jk.svg',
     ),
-    BankInfo(
+    BankInfo._officialLogo(
       id: 'nainital',
       name: 'Nainital Bank',
       shortName: 'NAINITAL',
+      logoAspectRatio: 512 / 65,
       primaryColor: Color(0xFF00539F),
       secondaryColor: Color(0xFF003F77),
-      logoPathSmall: 'assets/banks-logo-small/Nainital Bank.svg',
-      logoPathLarge: 'assets/banks-logo-small/dummy.svg',
     ),
     BankInfo(
       id: 'idbi',
@@ -375,45 +379,54 @@ class Banks {
       logoPathSmall: 'assets/banks-logo-small/ujjivan.svg',
       logoPathLarge: 'assets/banks-logo-large/ujjivan.svg',
     ),
-    BankInfo._withoutLogo(
+    BankInfo._officialLogo(
       id: 'capital_sfb',
       name: 'Capital Small Finance Bank',
       shortName: 'CAPITAL',
+      logoAspectRatio: 400 / 56,
     ),
-    BankInfo._withoutLogo(
+    BankInfo._officialLogo(
       id: 'equitas',
       name: 'Equitas Small Finance Bank',
       shortName: 'EQUITAS',
+      logoAspectRatio: 186 / 65,
+      hasCompactLogo: false,
     ),
-    BankInfo._withoutLogo(
+    BankInfo._officialLogo(
       id: 'jana',
       name: 'Jana Small Finance Bank',
       shortName: 'JANA',
+      logoAspectRatio: 259 / 73,
     ),
-    BankInfo._withoutLogo(
+    BankInfo._officialLogo(
       id: 'shivalik',
       name: 'Shivalik Small Finance Bank',
       shortName: 'SHIVALIK',
+      logoAspectRatio: 380 / 89,
     ),
-    BankInfo._withoutLogo(
+    BankInfo._officialLogo(
       id: 'suryoday',
       name: 'Suryoday Small Finance Bank',
       shortName: 'SURYODAY',
+      logoAspectRatio: 395 / 90,
     ),
-    BankInfo._withoutLogo(
+    BankInfo._officialLogo(
       id: 'unity',
       name: 'Unity Small Finance Bank',
       shortName: 'UNITY',
+      logoAspectRatio: 512 / 171,
     ),
-    BankInfo._withoutLogo(
+    BankInfo._officialLogo(
       id: 'utkarsh',
       name: 'Utkarsh Small Finance Bank',
       shortName: 'UTKARSH',
+      logoAspectRatio: 234 / 48,
     ),
-    BankInfo(
+    BankInfo._officialLogo(
       id: 'slice',
       name: 'Slice Small Finance Bank',
       shortName: 'SLICE',
+      logoAspectRatio: 370 / 180,
       primaryColor: Color(0xFF6339D1),
       secondaryColor: Color(0xFF43248F),
     ),
@@ -464,22 +477,30 @@ class Banks {
       logoPathSmall: 'assets/banks-logo-small/ippb.svg',
       logoPathLarge: 'assets/banks-logo-large/ippb.svg',
     ),
-    BankInfo._withoutLogo(
+    BankInfo._officialLogo(
       id: 'nsdl_payments',
       name: 'NSDL Payments Bank',
       shortName: 'NSDL',
+      logoAspectRatio: 254 / 26,
     ),
     // Non-bank card providers
-    BankInfo._withoutLogo(
+    BankInfo._officialLogo(
       id: 'sbi_card',
       name: 'SBI Card',
       shortName: 'SBI CARD',
+      logoAspectRatio: 512 / 99,
     ),
-    BankInfo._withoutLogo(id: 'bobcard', name: 'BOBCARD', shortName: 'BOBCARD'),
-    BankInfo._withoutLogo(
+    BankInfo._officialLogo(
+      id: 'bobcard',
+      name: 'BOBCARD',
+      shortName: 'BOBCARD',
+      logoAspectRatio: 512 / 91,
+    ),
+    BankInfo._officialLogo(
       id: 'bajaj_finance',
       name: 'Bajaj Finance',
       shortName: 'BAJAJ',
+      logoAspectRatio: 429 / 180,
     ),
     // Foreign Banks
     BankInfo(

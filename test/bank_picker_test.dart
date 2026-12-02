@@ -57,8 +57,10 @@ void main() {
       final slice = find.widgetWithText(ChoiceChip, 'Slice Small Finance Bank');
       expect(find.descendant(of: bankChoices, matching: slice), findsOneWidget);
       expect(tester.widget<ChoiceChip>(slice).selected, isTrue);
+      expect(tester.widget<Wrap>(bankChoices).children.last, isA<ActionChip>());
 
-      await tester.ensureVisible(hdfc);
+      await Scrollable.ensureVisible(tester.element(hdfc), alignment: 0.7);
+      await tester.pumpAndSettle();
       await tester.tap(hdfc);
       await tester.pumpAndSettle();
       expect(tester.widget<ChoiceChip>(hdfc).selected, isTrue);

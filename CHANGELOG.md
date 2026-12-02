@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.14.8+55] - 2026-12-02
+
+### Changed
+- Added official logos for 14 banks and card providers, including a full card-preview logo for Nainital Bank.
+- Moved the plus pill to the end of the bank choices when adding or editing a card.
+
 ## [1.14.7+54] - 2026-12-02
 
 ### Changed

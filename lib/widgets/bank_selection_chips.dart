@@ -46,14 +46,14 @@ class BankSelectionChips extends StatelessWidget {
           spacing: AppSpacing.xs,
           runSpacing: AppSpacing.xs,
           children: [
+            for (final bank in Banks.popular) _buildBankChip(bank, scheme),
+            if (selected != null && !selected.isPopular)
+              _buildBankChip(selected, scheme),
             ActionChip(
               tooltip: 'Browse banks',
               label: const Icon(Icons.add_rounded, size: 18),
               onPressed: () => _browseBanks(context),
             ),
-            for (final bank in Banks.popular) _buildBankChip(bank, scheme),
-            if (selected != null && !selected.isPopular)
-              _buildBankChip(selected, scheme),
           ],
         ),
       ],

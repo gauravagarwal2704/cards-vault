@@ -256,19 +256,26 @@ class WidgetCardArtwork {
         ? large
         : bank.logoPathSmall;
     if (path == null || path.endsWith('/dummy.svg')) return null;
-    final picture = await vg.loadPicture(SvgAssetLoader(path), null);
+    final raster = path.endsWith('.webp');
+    final picture = raster
+        ? null
+        : await vg.loadPicture(SvgAssetLoader(path), null);
+    final bitmap = raster ? await _loadBankBitmap(path) : null;
     try {
       const width = 220;
       const height = 56;
-      final isWide = picture.size.width / picture.size.height > 1.8;
-      final plate = isWide && bank.id != 'federal';
+      final sourceSize =
+          picture?.size ??
+          Size(bitmap!.width.toDouble(), bitmap.height.toDouble());
+      final isWide = sourceSize.aspectRatio > 1.8;
+      final plate = (raster || isWide) && bank.id != 'federal';
       final bounds = Rect.fromLTWH(
         plate ? 8 : 0,
         plate ? 8 : 0,
         plate ? 204 : 220,
         plate ? 40 : 56,
       );
-      final fit = applyBoxFit(BoxFit.contain, picture.size, bounds.size);
+      final fit = applyBoxFit(BoxFit.contain, sourceSize, bounds.size);
       final target = Alignment.center.inscribe(fit.destination, bounds);
       final recorder = ui.PictureRecorder();
       final canvas = Canvas(recorder);
@@ -297,12 +304,21 @@ class WidgetCardArtwork {
               ? const ColorFilter.mode(Colors.white, BlendMode.srcIn)
               : null,
       );
-      canvas.translate(target.left, target.top);
-      canvas.scale(
-        target.width / picture.size.width,
-        target.height / picture.size.height,
-      );
-      canvas.drawPicture(picture.picture);
+      if (bitmap != null) {
+        canvas.drawImageRect(
+          bitmap,
+          Offset.zero & sourceSize,
+          target,
+          Paint()..filterQuality = FilterQuality.medium,
+        );
+      } else {
+        canvas.translate(target.left, target.top);
+        canvas.scale(
+          target.width / sourceSize.width,
+          target.height / sourceSize.height,
+        );
+        canvas.drawPicture(picture!.picture);
+      }
       canvas.restore();
       final drawing = recorder.endRecording();
       final image = await drawing.toImage(width, height);
@@ -325,7 +341,20 @@ class WidgetCardArtwork {
         image.dispose();
       }
     } finally {
-      picture.picture.dispose();
+      picture?.picture.dispose();
+      bitmap?.dispose();
+    }
+  }
+
+  static Future<ui.Image> _loadBankBitmap(String path) async {
+    final bytes = await rootBundle.load(path);
+    final codec = await ui.instantiateImageCodec(
+      bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
+    );
+    try {
+      return (await codec.getNextFrame()).image;
+    } finally {
+      codec.dispose();
     }
   }
 }

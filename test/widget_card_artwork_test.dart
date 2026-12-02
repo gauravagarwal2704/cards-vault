@@ -125,10 +125,29 @@ void main() {
     },
   );
 
-  testWidgets('bank without a real logo falls back to its name', (tester) async {
+  testWidgets('home widget artwork preserves the official Slice logo colors', (
+    tester,
+  ) async {
     final result = await tester.runAsync(
       () => WidgetCardArtwork.render(
-        _card('Visa').copyWith(bankId: 'karurvysya'),
+        _card('Visa').copyWith(bankId: 'slice'),
+        fallbackPrimary: Colors.blue,
+        fallbackSecondary: Colors.indigo,
+      ),
+    );
+    final logo = img.decodePng(result!['bankLogo'] as Uint8List)!;
+    expect(
+      logo.any((pixel) => pixel.r > 120 && pixel.g < 60 && pixel.b > 100),
+      isTrue,
+    );
+  });
+
+  testWidgets('bank without a real logo falls back to its name', (
+    tester,
+  ) async {
+    final result = await tester.runAsync(
+      () => WidgetCardArtwork.render(
+        _card('Visa').copyWith(bankId: 'other'),
         fallbackPrimary: Colors.blue,
         fallbackSecondary: Colors.indigo,
       ),

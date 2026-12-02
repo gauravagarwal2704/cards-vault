@@ -612,7 +612,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _shareApp(Rect? origin) async {
     try {
       await Share.share(
-        'Get CardVault on Google Play: $_playStoreUrl',
+        'Try CardVault! It keeps your debit and credit cards organized on '
+        'your phone, so your details are easy to find when you need them. '
+        'No account required.\n\n'
+        'Get it on Google Play\n$_playStoreUrl',
         sharePositionOrigin: origin,
       );
     } catch (_) {

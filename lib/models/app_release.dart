@@ -13,6 +13,14 @@ class AppRelease {
 
   static const history = [
     AppRelease(
+      version: '1.15.1',
+      buildNumber: 54,
+      date: '2 December 2026',
+      changes: [
+        'Share with friends now sends a short introduction to CardVault along with its Google Play link.',
+      ],
+    ),
+    AppRelease(
       version: '1.15.0',
       buildNumber: 53,
       date: '2 December 2026',

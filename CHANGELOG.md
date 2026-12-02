@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.15.1+54] - 2026-12-02
+
+### Changed
+- Share with friends now sends a short introduction to CardVault along with its Google Play link.
+
 ## [1.15.0+53] - 2026-12-02
 
 ### Added

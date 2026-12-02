@@ -24,6 +24,7 @@ class WalletCardFace extends StatelessWidget {
     required this.expiryDate,
     required this.backgroundColor,
     required this.foregroundColor,
+    this.securityCode,
     this.overlayVisibility = const CardOverlayVisibility(),
   });
 
@@ -34,6 +35,7 @@ class WalletCardFace extends StatelessWidget {
   final String cardNumber;
   final String cardholderName;
   final String expiryDate;
+  final String? securityCode;
   final Color backgroundColor;
   final Color foregroundColor;
   final CardOverlayVisibility overlayVisibility;
@@ -124,24 +126,44 @@ class WalletCardFace extends StatelessWidget {
                 ],
               ),
               const Spacer(),
-              CardOverlaySlot(
-                visible: overlayVisibility.shows(CardOverlay.cardNumber),
-                child: Transform.translate(
-                  offset: const Offset(0, 12),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      cardNumber,
-                      maxLines: 1,
-                      style: AppTypography.mono(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w500,
-                        color: foregroundColor,
-                        letterSpacing: 2,
+              Transform.translate(
+                offset: const Offset(0, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: CardOverlaySlot(
+                        visible: overlayVisibility.shows(
+                          CardOverlay.cardNumber,
+                        ),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            cardNumber,
+                            maxLines: 1,
+                            style: AppTypography.mono(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w500,
+                              color: foregroundColor,
+                              letterSpacing: 2,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
+                    if (securityCode case final code?) ...[
+                      const SizedBox(width: 8),
+                      Text(
+                        'CVV $code',
+                        style: AppTypography.mono(
+                          fontSize: 12,
+                          color: foregroundColor,
+                        ),
+                      ),
+                      if (overlayVisibility.shows(CardOverlay.contactless))
+                        const SizedBox(width: 40),
+                    ],
+                  ],
                 ),
               ),
               const SizedBox(height: 6),

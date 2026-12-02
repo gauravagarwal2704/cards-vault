@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.15.0+53] - 2026-12-02
+
+### Added
+- Use the eye next to Share to reveal or hide the card number, expiry date, and security code together.
+- Preview and share a card image with its full details visible.
+
+### Fixed
+- Copying or revealing a protected field updates both its detail row and the card preview. The fields hide again automatically after 30 seconds.
+
 ## [1.14.5+52] - 2026-11-26
 
 ### Changed

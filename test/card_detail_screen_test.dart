@@ -1,15 +1,29 @@
+import 'dart:io';
+
 import 'package:cards_wallet/models/card_data.dart';
 import 'package:cards_wallet/providers/theme_provider.dart';
 import 'package:cards_wallet/screens/card_detail_screen.dart';
 import 'package:cards_wallet/screens/card_edit_screen.dart';
 import 'package:cards_wallet/services/auth_service.dart';
+import 'package:cards_wallet/services/card_snapshot_share.dart';
 import 'package:cards_wallet/widgets/wallet_card_face.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:local_auth/local_auth.dart';
+// ignore: depend_on_referenced_packages
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _SnapshotPathProvider extends PathProviderPlatform {
+  _SnapshotPathProvider(this.path);
+
+  final String path;
+
+  @override
+  Future<String?> getTemporaryPath() async => path;
+}
 
 class _DetailTestCard extends CardData {
   final bool hasAdditionalInfo;
@@ -133,6 +147,181 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('copying a protected field also reveals it on the card face', (
+    tester,
+  ) async {
+    final copied = <String>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied.add((call.arguments as Map)['text'] as String);
+      }
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    await tester.pumpWidget(_testApp());
+    await tester.tap(find.text('Open card'));
+    await tester.pumpAndSettle();
+
+    WalletCardFace face() => tester.widget(find.byType(WalletCardFace));
+    expect(face().cardNumber, '•••• •••• •••• 1111');
+    expect(face().expiryDate, CardData.hiddenExpiryDate);
+    expect(face().securityCode, isNull);
+
+    for (final label in ['Card Number', 'Expiry Date', 'Security code']) {
+      final copy = find.byTooltip('Copy $label');
+      await tester.ensureVisible(copy);
+      await tester.tap(copy);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Hide $label'), findsOneWidget);
+    }
+    expect(copied, ['4111111111111111', '12/30', '123']);
+    expect(face().cardNumber, '4111 1111 1111 1111');
+    expect(face().expiryDate, '12/30');
+    expect(face().securityCode, '123');
+
+    await tester.pump(const Duration(seconds: 30));
+    expect(face().cardNumber, '•••• •••• •••• 1111');
+    expect(face().expiryDate, CardData.hiddenExpiryDate);
+    expect(face().securityCode, isNull);
+  });
+
+  testWidgets('individual and global eyes keep the card preview in sync', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_testApp());
+    await tester.tap(find.text('Open card'));
+    await tester.pumpAndSettle();
+
+    WalletCardFace face() => tester.widget(find.byType(WalletCardFace));
+    final showExpiry = find.byTooltip('Show Expiry Date');
+    await tester.ensureVisible(showExpiry);
+    await tester.tap(showExpiry);
+    await tester.pumpAndSettle();
+    expect(face().expiryDate, '12/30');
+    expect(face().cardNumber, '•••• •••• •••• 1111');
+
+    await tester.tap(find.byTooltip('Show all card details'));
+    await tester.pumpAndSettle();
+    expect(face().cardNumber, '4111 1111 1111 1111');
+    expect(face().expiryDate, '12/30');
+    expect(face().securityCode, '123');
+
+    await tester.tap(find.byTooltip('Hide all card details'));
+    await tester.pumpAndSettle();
+    expect(face().cardNumber, '•••• •••• •••• 1111');
+    expect(face().expiryDate, CardData.hiddenExpiryDate);
+    expect(face().securityCode, isNull);
+    expect(find.byTooltip('Show Expiry Date'), findsOneWidget);
+  });
+
+  testWidgets(
+    'sharing the unmasked preview sends a PNG and keeps the details masked',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 650);
+      addTearDown(tester.view.reset);
+      final temp = Directory.systemTemp.createTempSync(
+        'cardvault-snapshot-test-',
+      );
+      final previousPathProvider = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _SnapshotPathProvider(temp.path);
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      const shareChannel = MethodChannel('dev.fluttercommunity.plus/share');
+      Uint8List? sharedImage;
+      File? stagedImage;
+      messenger.setMockMethodCallHandler(shareChannel, (call) async {
+        if (call.method == 'shareFiles') {
+          final args = call.arguments as Map;
+          expect(args['mimeTypes'], ['image/png']);
+          final path = (args['paths'] as List).single as String;
+          stagedImage = File(path);
+          sharedImage = stagedImage!.readAsBytesSync();
+        }
+        return 'test-recipient';
+      });
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(shareChannel, null);
+        PathProviderPlatform.instance = previousPathProvider;
+        if (temp.existsSync()) temp.deleteSync(recursive: true);
+      });
+      await tester.pumpWidget(_testApp());
+      await tester.tap(find.text('Open card'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Share card'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Share card snapshot'));
+      await tester.pumpAndSettle();
+
+      final snapshot = tester.widget<WalletCardFace>(
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.byType(WalletCardFace),
+        ),
+      );
+      expect(snapshot.cardNumber, '4111 1111 1111 1111');
+      expect(snapshot.expiryDate, '12/30');
+      expect(snapshot.securityCode, '123');
+      expect(snapshot.cardholderName, 'Test User');
+      expect(find.text('Share image'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.runAsync(() async {
+        final share = tester.widget<FilledButton>(
+          find.widgetWithText(FilledButton, 'Share image'),
+        );
+        final shareFuture = (share.onPressed! as Future<void> Function())();
+        await tester.pump();
+        await shareFuture.timeout(const Duration(seconds: 5));
+      });
+      expect(sharedImage?.take(8), [137, 80, 78, 71, 13, 10, 26, 10]);
+      expect(stagedImage?.existsSync(), isFalse);
+      await tester.pumpAndSettle();
+      final detail = tester.widget<WalletCardFace>(find.byType(WalletCardFace));
+      expect(detail.cardNumber, '•••• •••• •••• 1111');
+      expect(detail.expiryDate, CardData.hiddenExpiryDate);
+      expect(detail.securityCode, isNull);
+    },
+  );
+
+  test(
+    'snapshot cleanup keeps fresh images and unrelated share files',
+    () async {
+      final temp = await Directory.systemTemp.createTemp(
+        'cardvault-cache-test-',
+      );
+      final previousPathProvider = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _SnapshotPathProvider(temp.path);
+      addTearDown(() async {
+        PathProviderPlatform.instance = previousPathProvider;
+        await temp.delete(recursive: true);
+      });
+
+      final shareCache = await Directory('${temp.path}/share_plus').create();
+      final oldImage = await File('${shareCache.path}/card_snapshot_old.png')
+          .writeAsString('old');
+      final freshImage = await File(
+        '${shareCache.path}/card_snapshot_fresh.png',
+      ).writeAsString('fresh');
+      final unrelatedFile = await File('${shareCache.path}/diagnostics.txt')
+          .writeAsString('unrelated');
+      final old = DateTime.now().subtract(const Duration(hours: 2));
+      await oldImage.setLastModified(old);
+      await unrelatedFile.setLastModified(old);
+
+      await CardSnapshotShare.purgeExpired();
+
+      expect(await oldImage.exists(), isFalse);
+      expect(await freshImage.exists(), isTrue);
+      expect(await unrelatedFile.exists(), isTrue);
+    },
+  );
 
   testWidgets('additional information copies each complete saved value', (
     tester,

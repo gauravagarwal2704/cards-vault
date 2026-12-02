@@ -13,6 +13,16 @@ class AppRelease {
 
   static const history = [
     AppRelease(
+      version: '1.15.0',
+      buildNumber: 53,
+      date: '2 December 2026',
+      changes: [
+        'Reveal or hide all card details together using the eye next to Share.',
+        'Copying or revealing the card number, expiry date, or security code also shows it on the card preview.',
+        'Share an image of the card with its full details visible.',
+      ],
+    ),
+    AppRelease(
       version: '1.14.5',
       buildNumber: 52,
       date: '26 November 2026',

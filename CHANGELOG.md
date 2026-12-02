@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.14.6+53] - 2026-12-03
+
+### Fixed
+- Fixed the burgundy CardVault icon being clipped in the Android app drawer.
+
 ## [1.14.5+52] - 2026-11-26
 
 ### Changed

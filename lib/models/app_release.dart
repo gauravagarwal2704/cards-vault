@@ -13,6 +13,14 @@ class AppRelease {
 
   static const history = [
     AppRelease(
+      version: '1.14.6',
+      buildNumber: 53,
+      date: '3 December 2026',
+      changes: [
+        'Fixed the burgundy CardVault icon being clipped in the Android app drawer.',
+      ],
+    ),
+    AppRelease(
       version: '1.14.5',
       buildNumber: 52,
       date: '26 November 2026',

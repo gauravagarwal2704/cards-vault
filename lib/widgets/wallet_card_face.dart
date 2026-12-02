@@ -24,6 +24,7 @@ class WalletCardFace extends StatelessWidget {
     required this.expiryDate,
     required this.backgroundColor,
     required this.foregroundColor,
+    this.snapshotSecurityCode,
     this.overlayVisibility = const CardOverlayVisibility(),
   });
 
@@ -34,6 +35,7 @@ class WalletCardFace extends StatelessWidget {
   final String cardNumber;
   final String cardholderName;
   final String expiryDate;
+  final String? snapshotSecurityCode;
   final Color backgroundColor;
   final Color foregroundColor;
   final CardOverlayVisibility overlayVisibility;
@@ -44,6 +46,32 @@ class WalletCardFace extends StatelessWidget {
     final tertiaryForeground = CardContrast.tertiary(foregroundColor);
     final issuer =
         bank ?? (network == CardNetwork.amex ? Banks.getById('amex') : null);
+
+    final detailsStyle = AppTypography.label(
+      fontSize: 12,
+      color: foregroundColor,
+    );
+    final detailsLabelStyle = AppTypography.overline(
+      fontSize: 8,
+      color: tertiaryForeground,
+    ).copyWith(height: 1.2);
+    final expiry = CardOverlaySlot(
+      visible: overlayVisibility.shows(CardOverlay.expiryDate),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('VALID\nTHRU', style: detailsLabelStyle),
+          const SizedBox(width: 6),
+          Text(
+            expiryDate,
+            style: detailsStyle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+    final cvv = snapshotSecurityCode;
 
     return Stack(
       children: [
@@ -174,34 +202,27 @@ class WalletCardFace extends StatelessWidget {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 28),
-                        CardOverlaySlot(
-                          visible: overlayVisibility.shows(
-                            CardOverlay.expiryDate,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                'VALID\nTHRU',
-                                style: AppTypography.overline(
-                                  fontSize: 8,
-                                  color: tertiaryForeground,
-                                ).copyWith(height: 1.2),
+                        SizedBox(width: cvv == null ? 28 : 8),
+                        if (cvv == null)
+                          expiry
+                        else
+                          Flexible(
+                            flex: 2,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.bottomStart,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  expiry,
+                                  const SizedBox(width: 10),
+                                  Text('CVV', style: detailsLabelStyle),
+                                  const SizedBox(width: 4),
+                                  Text(cvv, style: detailsStyle),
+                                ],
                               ),
-                              const SizedBox(width: 6),
-                              Text(
-                                expiryDate,
-                                style: AppTypography.label(
-                                  fontSize: 12,
-                                  color: foregroundColor,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
+                            ),
                           ),
-                        ),
                       ],
                     ),
                   ),

@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.15.4+57] - 2026-12-02
+
+### Changed
+- Shared card snapshots show the saved CVV beside the expiry date on the card.
+
 ## [1.15.3+56] - 2026-12-02
 
 ### Fixed

@@ -13,6 +13,14 @@ class AppRelease {
 
   static const history = [
     AppRelease(
+      version: '1.15.4',
+      buildNumber: 57,
+      date: '2 December 2026',
+      changes: [
+        'Shared card snapshots show the saved CVV beside the expiry date on the card.',
+      ],
+    ),
+    AppRelease(
       version: '1.15.3',
       buildNumber: 56,
       date: '2 December 2026',

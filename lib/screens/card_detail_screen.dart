@@ -491,7 +491,6 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
     await showDialog<void>(
       context: sheetContext,
       builder: (context) => _CardSnapshotDialog(
-        securityCode: details[_CardDetailField.cvv],
         card: _buildCardFace(
           context,
           details: details,
@@ -628,6 +627,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
               scheme.primaryContainer;
     final number = details[_CardDetailField.number];
     final expiry = details[_CardDetailField.expiry];
+    final cvv = sharing ? details[_CardDetailField.cvv]?.trim() : null;
     var overlays = _card.effectiveOverlayVisibility;
     if (details.containsKey(_CardDetailField.number)) {
       overlays = overlays.withVisible(CardOverlay.cardNumber, true);
@@ -668,6 +668,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
           cardNumber: number ?? _card.maskedCardNumber,
           cardholderName: cardholderName ?? '—',
           expiryDate: expiry ?? CardData.hiddenExpiryDate,
+          snapshotSecurityCode: cvv?.isNotEmpty == true ? cvv : null,
           backgroundColor: primaryColor,
           foregroundColor: textColor,
         ),
@@ -1001,10 +1002,9 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
 }
 
 class _CardSnapshotDialog extends StatefulWidget {
-  const _CardSnapshotDialog({required this.card, required this.securityCode});
+  const _CardSnapshotDialog({required this.card});
 
   final Widget card;
-  final String? securityCode;
 
   @override
   State<_CardSnapshotDialog> createState() => _CardSnapshotDialogState();
@@ -1061,9 +1061,6 @@ class _CardSnapshotDialogState extends State<_CardSnapshotDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final securityCode = widget.securityCode?.trim();
-
     return PopScope(
       canPop: !_isSharing,
       child: Dialog(
@@ -1082,35 +1079,7 @@ class _CardSnapshotDialogState extends State<_CardSnapshotDialog> {
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
                 ),
-                RepaintBoundary(
-                  key: _snapshotKey,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: scheme.surfaceContainerHigh,
-                      borderRadius: AppShapes.largeRadius,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        widget.card,
-                        if (securityCode != null && securityCode.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.md,
-                              vertical: AppSpacing.sm,
-                            ),
-                            child: Text(
-                              'CVV $securityCode',
-                              style: AppTypography.mono(
-                                color: scheme.onSurface,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
+                RepaintBoundary(key: _snapshotKey, child: widget.card),
                 const Padding(
                   padding: EdgeInsets.fromLTRB(24, 16, 24, 0),
                   child: Text(

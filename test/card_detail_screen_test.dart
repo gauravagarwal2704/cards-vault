@@ -229,6 +229,7 @@ void main() {
     expect(face().cardNumber, '4111 1111 1111 1111');
     expect(face().expiryDate, '12/30');
     expect(find.text('123'), findsOneWidget);
+    expect(face().snapshotSecurityCode, isNull);
 
     await tester.tap(find.byTooltip('Hide all card details'));
     await tester.pumpAndSettle();
@@ -374,16 +375,21 @@ void main() {
         of: capture,
         matching: find.byType(WalletCardFace),
       );
-      final cvv = find.descendant(of: capture, matching: find.text('CVV 123'));
+      final expiry = find.descendant(of: face, matching: find.text('12/30'));
+      final cvvLabel = find.descendant(of: face, matching: find.text('CVV'));
+      final cvv = find.descendant(of: face, matching: find.text('123'));
+      expect(cvvLabel, findsOneWidget);
       expect(cvv, findsOneWidget);
       expect(
-        tester.getTopLeft(cvv).dy,
-        greaterThanOrEqualTo(tester.getBottomLeft(face).dy),
+        tester.getTopLeft(cvvLabel).dx,
+        greaterThan(tester.getTopRight(expiry).dx),
       );
       expect(
-        tester.getRect(capture).contains(tester.getBottomRight(cvv)),
-        isTrue,
+        tester.getCenter(cvv).dy,
+        closeTo(tester.getCenter(expiry).dy, 0.01),
       );
+      expect(tester.getRect(face).contains(tester.getBottomRight(cvv)), isTrue);
+      expect(tester.getSize(capture), tester.getSize(face));
       final captureHeight = tester.getSize(capture).height;
       final snapshot = tester.widget<WalletCardFace>(face);
       expect(snapshot.cardNumber, '4111 1111 1111 1111');
@@ -410,7 +416,7 @@ void main() {
       final detail = tester.widget<WalletCardFace>(find.byType(WalletCardFace));
       expect(detail.cardNumber, '•••• •••• •••• 1111');
       expect(detail.expiryDate, CardData.hiddenExpiryDate);
-      expect(find.text('CVV 123'), findsNothing);
+      expect(detail.snapshotSecurityCode, isNull);
     },
   );
 

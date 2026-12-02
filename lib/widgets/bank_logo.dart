@@ -78,8 +78,11 @@ class BankLogo extends StatelessWidget {
     final logoPath = bankId == 'amex' && !useSmall
         ? 'assets/networks/amex.svg'
         : useSmall
-        ? (bank!.logoPathSmall ?? dummyLogoSmall)
-        : (bank!.logoPathLarge ?? dummyLogoLarge);
+        ? bank!.logoPathSmall ?? bank!.logoPath
+        : bank!.logoPathLarge ?? bank!.logoPath;
+    if (logoPath == null) {
+      return showFallback ? _buildFallback(bank) : const SizedBox.shrink();
+    }
     final aspectRatio = useSmall ? null : _wideLogoAspectRatios[bankId];
 
     if (aspectRatio != null) {

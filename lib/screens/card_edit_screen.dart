@@ -18,6 +18,7 @@ import '../services/card_attachment_storage.dart';
 import '../services/card_background_storage.dart';
 import '../services/app_log_service.dart';
 import '../widgets/bank_logo.dart';
+import '../widgets/bank_picker_sheet.dart';
 import '../widgets/card_attachments.dart';
 import '../widgets/card_background_picker.dart';
 import '../widgets/card_image_alignment_editor.dart';
@@ -1028,7 +1029,11 @@ class _CardEditScreenState extends State<CardEditScreen> {
                 ? const Icon(Icons.account_balance_outlined)
                 : BankLogo(bank: _selectedBank, size: 24, useSmall: true),
             title: Text(_selectedBank?.name ?? 'Select bank'),
-            trailing: const Icon(Icons.arrow_drop_down),
+            trailing: IconButton(
+              tooltip: 'Browse banks',
+              icon: const Icon(Icons.add_rounded),
+              onPressed: _showBankSelectionModal,
+            ),
           ),
         ),
       ],
@@ -1160,163 +1165,14 @@ class _CardEditScreenState extends State<CardEditScreen> {
     );
   }
 
-  void _showBankSelectionModal() {
-    final TextEditingController searchController = TextEditingController();
-    List<BankInfo> filteredBanks = Banks.allSorted;
-    const double bankTileExtent = 60;
-    final selectedIndex = filteredBanks.indexWhere(
-      (b) => b.id == _selectedBank?.id,
-    );
-    final scrollController = ScrollController(
-      initialScrollOffset: selectedIndex > 0
-          ? selectedIndex * bankTileExtent
-          : 0,
-    );
-    final themeProvider = context.read<ThemeProvider>();
-    final sheetColor = themeProvider.getCardColor();
-    final primaryText = themeProvider.getPrimaryTextColor();
-    final secondaryText = themeProvider.getSecondaryTextColor();
-    final outline = themeProvider.getOutlineColor();
-    final selectedColor = themeProvider.getPrimaryContainerColor();
-    final searchFill = themeProvider.colorScheme.surfaceContainerHighest;
-    final accent = themeProvider.getPrimaryColor();
-
-    showModalBottomSheet(
+  Future<void> _showBankSelectionModal() async {
+    final bank = await showModalBottomSheet<BankInfo>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            return Padding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(context).viewInsets.bottom,
-              ),
-              child: Container(
-                height: MediaQuery.of(context).size.height * 0.75,
-                decoration: BoxDecoration(
-                  color: sheetColor,
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(24),
-                  ),
-                ),
-                child: Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              'Select Bank',
-                              style: AppTypography.sectionTitle(
-                                color: primaryText,
-                              ),
-                            ),
-                          ),
-                          IconButton(
-                            icon: Icon(Icons.close, color: primaryText),
-                            onPressed: () => Navigator.pop(context),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Divider(height: 1, color: outline),
-                    Expanded(
-                      child: ListView.builder(
-                        controller: scrollController,
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        itemExtent: bankTileExtent,
-                        itemCount: filteredBanks.length,
-                        itemBuilder: (context, index) {
-                          final bank = filteredBanks[index];
-                          final isSelected = _selectedBank?.id == bank.id;
-                          return ListTile(
-                            leading: BankLogo(
-                              bank: bank,
-                              size: 32,
-                              useSmall: true,
-                            ),
-                            title: Text(
-                              bank.name,
-                              style: AppTypography.body(color: primaryText),
-                            ),
-                            trailing: isSelected
-                                ? Icon(Icons.check, color: accent)
-                                : null,
-                            selected: isSelected,
-                            selectedTileColor: selectedColor,
-                            onTap: () {
-                              setState(() => _selectedBank = bank);
-                              Navigator.pop(context);
-                            },
-                          );
-                        },
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: sheetColor,
-                        border: Border(
-                          top: BorderSide(color: outline, width: 1),
-                        ),
-                      ),
-                      child: TextField(
-                        controller: searchController,
-                        autofocus: false,
-                        style: AppTypography.body(color: primaryText),
-                        decoration: InputDecoration(
-                          hintText: 'Search banks...',
-                          hintStyle: AppTypography.body(color: secondaryText),
-                          prefixIcon: Icon(Icons.search, color: secondaryText),
-                          filled: true,
-                          fillColor: searchFill,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            borderSide: BorderSide.none,
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            borderSide: BorderSide(color: accent, width: 2),
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 12,
-                          ),
-                        ),
-                        onChanged: (value) {
-                          setModalState(() {
-                            if (value.isEmpty) {
-                              filteredBanks = Banks.allSorted;
-                            } else {
-                              filteredBanks = Banks.allSorted
-                                  .where(
-                                    (bank) =>
-                                        bank.name.toLowerCase().contains(
-                                          value.toLowerCase(),
-                                        ) ||
-                                        bank.shortName.toLowerCase().contains(
-                                          value.toLowerCase(),
-                                        ),
-                                  )
-                                  .toList();
-                            }
-                          });
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    ).whenComplete(() {
-      scrollController.dispose();
-      searchController.dispose();
-    });
+      builder: (_) => BankPickerSheet(selectedBank: _selectedBank),
+    );
+    if (bank != null && mounted) setState(() => _selectedBank = bank);
   }
 
   Widget _buildSaveAction() {

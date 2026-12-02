@@ -13,6 +13,15 @@ class AppRelease {
 
   static const history = [
     AppRelease(
+      version: '1.14.6',
+      buildNumber: 53,
+      date: '2 December 2026',
+      changes: [
+        'Added a plus button that opens the searchable bank list when adding or editing a card.',
+        'Added Slice Small Finance Bank, seven other small finance banks, NSDL Payments Bank, and three non-bank card providers.',
+      ],
+    ),
+    AppRelease(
       version: '1.14.5',
       buildNumber: 52,
       date: '26 November 2026',

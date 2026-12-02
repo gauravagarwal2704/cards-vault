@@ -22,6 +22,17 @@ class BankInfo {
     this.logoPathSmall,
     this.logoPathLarge,
   });
+
+  const BankInfo._withoutLogo({
+    required this.id,
+    required this.name,
+    required this.shortName,
+  }) : primaryColor = const Color(0xFF475569),
+       secondaryColor = const Color(0xFF334155),
+       isPopular = false,
+       logoPath = null,
+       logoPathSmall = null,
+       logoPathLarge = null;
 }
 
 class Banks {
@@ -364,7 +375,49 @@ class Banks {
       logoPathSmall: 'assets/banks-logo-small/ujjivan.svg',
       logoPathLarge: 'assets/banks-logo-large/ujjivan.svg',
     ),
-    // Payment Banks
+    BankInfo._withoutLogo(
+      id: 'capital_sfb',
+      name: 'Capital Small Finance Bank',
+      shortName: 'CAPITAL',
+    ),
+    BankInfo._withoutLogo(
+      id: 'equitas',
+      name: 'Equitas Small Finance Bank',
+      shortName: 'EQUITAS',
+    ),
+    BankInfo._withoutLogo(
+      id: 'jana',
+      name: 'Jana Small Finance Bank',
+      shortName: 'JANA',
+    ),
+    BankInfo._withoutLogo(
+      id: 'shivalik',
+      name: 'Shivalik Small Finance Bank',
+      shortName: 'SHIVALIK',
+    ),
+    BankInfo._withoutLogo(
+      id: 'suryoday',
+      name: 'Suryoday Small Finance Bank',
+      shortName: 'SURYODAY',
+    ),
+    BankInfo._withoutLogo(
+      id: 'unity',
+      name: 'Unity Small Finance Bank',
+      shortName: 'UNITY',
+    ),
+    BankInfo._withoutLogo(
+      id: 'utkarsh',
+      name: 'Utkarsh Small Finance Bank',
+      shortName: 'UTKARSH',
+    ),
+    BankInfo(
+      id: 'slice',
+      name: 'Slice Small Finance Bank',
+      shortName: 'SLICE',
+      primaryColor: Color(0xFF6339D1),
+      secondaryColor: Color(0xFF43248F),
+    ),
+    // Payments Banks
     BankInfo(
       id: 'airtel',
       name: 'Airtel Payments Bank',
@@ -374,6 +427,7 @@ class Banks {
       logoPathSmall: 'assets/banks-logo-small/airtel.svg',
       logoPathLarge: 'assets/banks-logo-large/airtel.svg',
     ),
+    // Keep this issuer available for previously saved cards.
     BankInfo(
       id: 'paytm',
       name: 'Paytm Payments Bank',
@@ -409,6 +463,23 @@ class Banks {
       secondaryColor: Color(0xFFAC1229),
       logoPathSmall: 'assets/banks-logo-small/ippb.svg',
       logoPathLarge: 'assets/banks-logo-large/ippb.svg',
+    ),
+    BankInfo._withoutLogo(
+      id: 'nsdl_payments',
+      name: 'NSDL Payments Bank',
+      shortName: 'NSDL',
+    ),
+    // Non-bank card providers
+    BankInfo._withoutLogo(
+      id: 'sbi_card',
+      name: 'SBI Card',
+      shortName: 'SBI CARD',
+    ),
+    BankInfo._withoutLogo(id: 'bobcard', name: 'BOBCARD', shortName: 'BOBCARD'),
+    BankInfo._withoutLogo(
+      id: 'bajaj_finance',
+      name: 'Bajaj Finance',
+      shortName: 'BAJAJ',
     ),
     // Foreign Banks
     BankInfo(
@@ -490,6 +561,14 @@ class Banks {
 
   static List<BankInfo> get allSorted =>
       List.from(all)..sort((a, b) => a.name.compareTo(b.name));
+
+  static List<BankInfo> search(String query) {
+    final words = query.toLowerCase().trim().split(RegExp(r'\s+'));
+    return allSorted.where((bank) {
+      final bankName = '${bank.name} ${bank.shortName}'.toLowerCase();
+      return words.every(bankName.contains);
+    }).toList();
+  }
 
   static BankInfo? getById(String id) {
     try {

@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.14.6+53] - 2026-12-02
+
+### Added
+- Added a plus button that opens the searchable bank list when adding or editing a card.
+- Added Slice Small Finance Bank, seven other small finance banks, NSDL Payments Bank, and three non-bank card providers.
+
 ## [1.14.5+52] - 2026-11-26
 
 ### Changed

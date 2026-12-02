@@ -39,6 +39,12 @@ without rebinding CameraX. Portrait crops keep the original framing for
 downstream text OCR, while the model gets an aspect-preserving input and
 samples rotated text across frames. The original model is unchanged.
 
+## Latest source review
+
+The [29 November 2026 review](reviews/2026-11-29.md) compares the pinned source,
+Stripe v23.26.0, and the local modules. The baseline, model, and fork revision
+are retained; lifecycle/allocation hardening candidates are recorded for follow-up.
+
 ## Camera module
 
 - `camera-core/.../CameraAdapter.kt`: adds idempotent explicit destruction when
@@ -71,6 +77,8 @@ samples rotated text across frames. The original model is unchanged.
 - `cardscan/result/MainLoopAggregator.kt`: requires repeated Luhn-valid PAN
   agreement, retains only the sharpest matching preview crop, and recycles all
   rejected bitmaps.
+- `framework/image/MLImage.kt`: bounds and reuses native RGB input buffers,
+  releases them explicitly after inference, and checks allocation arithmetic.
 - `payment/ml/SSDOcr.kt`: exposes one bounded accepted-frame candidate, supports
   centered gallery crops, prepares aspect-preserving portrait model input,
   and uses only the CPU interpreter configuration.

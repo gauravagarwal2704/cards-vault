@@ -1,11 +1,18 @@
 # Changelog
 
-## [1.14.6+53] - 2026-12-02
+## [1.14.7+54] - 2026-12-02
 
 ### Fixed
 
 - The Android live scanner can switch to a vertical frame and read card numbers printed in different orientations.
 - Improved RuPay detection and corrected affected cards previously labeled Discover when their details are opened.
+
+## [1.14.6+53] - 2026-11-29
+
+### Fixed
+- Regenerated the burgundy runtime icon from its high-resolution master at 768 × 768, reducing it from 138,792 to 20,786 bytes while retaining the existing asset limits.
+- Updated the Settings test to expect the burgundy default icon.
+- Renewed the scanner source review against Stripe v23.26.0 with a dated decision record; retained the pinned offline runtime and the 90-day review requirement.
 
 ## [1.14.5+52] - 2026-11-26
 

@@ -13,12 +13,20 @@ class AppRelease {
 
   static const history = [
     AppRelease(
-      version: '1.14.6',
-      buildNumber: 53,
+      version: '1.14.7',
+      buildNumber: 54,
       date: '2 December 2026',
       changes: [
         'The Android live scanner can switch to a vertical frame and read card numbers printed in different orientations.',
         'Improved RuPay detection and corrected affected cards previously labeled Discover when their details are opened.',
+      ],
+    ),
+    AppRelease(
+      version: '1.14.6',
+      buildNumber: 53,
+      date: '29 November 2026',
+      changes: [
+        'Reduced the burgundy icon download size while keeping its artwork sharp.',
       ],
     ),
     AppRelease(

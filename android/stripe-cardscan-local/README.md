@@ -29,6 +29,10 @@ Interpreter API (its obsolete NNAPI toggle has been removed), so the app exclude
 locally; optional LiteRT model-delivery foreground-service permissions are
 removed during manifest merge.
 
+Latest completed source review: [29 November 2026](reviews/2026-11-29.md).
+The pinned runtime is retained; the record explains the upstream migration
+assessment and follow-up hardening candidates.
+
 ## Upstream review and upgrade procedure
 
 Review this fork at least every 90 days, on every Stripe Android/CardScan or

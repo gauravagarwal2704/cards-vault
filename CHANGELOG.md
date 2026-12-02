@@ -1,21 +1,28 @@
 # Changelog
 
-## [1.15.2+55] - 2026-12-03
+## [1.15.2+56] - 2026-12-03
 
 ### Fixed
 - Fixed the burgundy CardVault icon being clipped in the Android app drawer.
 - The welcome screen scrolls when the keyboard opens, keeping Continue reachable on smaller screens.
 
-## [1.15.1+54] - 2026-12-02
+## [1.15.1+55] - 2026-12-02
 
 ### Changed
 - Share with friends now sends a short introduction to CardVault along with its Google Play link.
 
-## [1.15.0+53] - 2026-12-02
+## [1.15.0+54] - 2026-12-02
 
 ### Added
 - Added Share with friends and Rate on Google Play to Settings.
 - Added a Feedback & support section in Settings for general feedback, bug reports, feature requests, and support requests.
+
+## [1.14.6+53] - 2026-11-29
+
+### Fixed
+- Regenerated the burgundy runtime icon from its high-resolution master at 768 × 768, reducing it from 138,792 to 20,786 bytes while retaining the existing asset limits.
+- Updated the Settings test to expect the burgundy default icon.
+- Renewed the scanner source review against Stripe v23.26.0 with a dated decision record; retained the pinned offline runtime and the 90-day review requirement.
 
 ## [1.14.5+52] - 2026-11-26
 

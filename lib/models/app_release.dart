@@ -14,7 +14,7 @@ class AppRelease {
   static const history = [
     AppRelease(
       version: '1.15.2',
-      buildNumber: 55,
+      buildNumber: 56,
       date: '3 December 2026',
       changes: [
         'Fixed the burgundy CardVault icon being clipped in the Android app drawer.',
@@ -23,7 +23,7 @@ class AppRelease {
     ),
     AppRelease(
       version: '1.15.1',
-      buildNumber: 54,
+      buildNumber: 55,
       date: '2 December 2026',
       changes: [
         'Share with friends now sends a short introduction to CardVault along with its Google Play link.',
@@ -31,11 +31,19 @@ class AppRelease {
     ),
     AppRelease(
       version: '1.15.0',
-      buildNumber: 53,
+      buildNumber: 54,
       date: '2 December 2026',
       changes: [
         'Added Share with friends and Rate on Google Play to Settings.',
         'Added a Feedback & support section in Settings for general feedback, bug reports, feature requests, and support requests.',
+      ],
+    ),
+    AppRelease(
+      version: '1.14.6',
+      buildNumber: 53,
+      date: '29 November 2026',
+      changes: [
+        'Reduced the burgundy icon download size while keeping its artwork sharp.',
       ],
     ),
     AppRelease(

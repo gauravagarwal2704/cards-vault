@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.14.6+53] - 2026-12-03
+
+### Fixed
+- The welcome screen scrolls when the keyboard opens, keeping Continue reachable on smaller screens.
+
 ## [1.14.5+52] - 2026-11-26
 
 ### Changed

@@ -32,6 +32,18 @@ void main() {
     );
     expect(int.parse(provenance['forkRevision']!), greaterThan(0));
     final cadence = int.parse(provenance['reviewCadenceDays']!);
+    final reviewRecord = provenance['reviewRecord'];
+    expect(reviewRecord, 'reviews/${provenance['lastReviewed']}.md');
+    final reviewFile = File('$root/$reviewRecord');
+    expect(
+      reviewFile.existsSync(),
+      isTrue,
+      reason: 'A dated source review is required',
+    );
+    expect(
+      reviewFile.readAsStringSync(),
+      contains(provenance['upstreamCommit']!),
+    );
     final lastReviewed = DateTime.parse(provenance['lastReviewed']!);
     final today = DateTime.now().toUtc();
     final reviewAge = today.difference(lastReviewed).inDays;

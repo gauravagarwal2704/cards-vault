@@ -12,3 +12,7 @@ Final prompt:
 ## Sharp burgundy and gold app icon
 
 Redrawn with imagegen from the original burgundy icon, preserving the cream background and burgundy exterior, while making the inner vault handwheel gold. The master is retained at its generated resolution. Every native size and the opaque 512 × 512 Play Store export is downscaled directly from the master, avoiding enlargement of the original 256 × 256 website icon.
+
+## Runtime asset optimization — 29 November 2026
+
+The runtime burgundy WebP is generated directly from the saved master at 768 × 768 with `cwebp -resize 768 768 -q 95 -m 6 -sharp_yuv`. It is 20,786 bytes, within the existing 30 KiB per-icon and 200 KiB combined limits. The Play Store export and native launcher artwork are unchanged.

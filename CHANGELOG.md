@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.15.1+54] - 2026-12-02
+
+### Fixed
+- Copy the card number, expiry date, or CVV without revealing it.
+- Android hides copied card values in the system clipboard preview.
+- The eye controls show the CVV only in the card details section.
+
 ## [1.15.0+53] - 2026-12-02
 
 ### Added

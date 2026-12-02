@@ -13,6 +13,16 @@ class AppRelease {
 
   static const history = [
     AppRelease(
+      version: '1.15.1',
+      buildNumber: 54,
+      date: '2 December 2026',
+      changes: [
+        'Copy the card number, expiry date, or CVV without revealing it.',
+        'Android hides copied card values in the system clipboard preview.',
+        'The eye controls show the CVV only in the card details section.',
+      ],
+    ),
+    AppRelease(
       version: '1.15.0',
       buildNumber: 53,
       date: '2 December 2026',

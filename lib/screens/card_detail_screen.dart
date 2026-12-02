@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -245,8 +246,19 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
     return Map.fromIterables(fields, values);
   }
 
-  Future<void> _copyToClipboard(String text, String label) async {
-    await Clipboard.setData(ClipboardData(text: text));
+  Future<void> _copyToClipboard(
+    String text,
+    String label, {
+    bool sensitive = false,
+  }) async {
+    if (sensitive &&
+        !kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.android) {
+      await const MethodChannel('cards_wallet/security')
+          .invokeMethod<void>('copySensitiveText', text);
+    } else {
+      await Clipboard.setData(ClipboardData(text: text));
+    }
     AppLogService.instance.action(
       'Card details',
       'Copied protected field',
@@ -264,7 +276,6 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
   }
 
   Future<void> _copyDetail(_CardDetailField field) async {
-    final revision = _visibilityRevision;
     final label = field.copyLabel;
     final authenticated = await _ensureAuthenticated(
       action: ProtectedAction.copyCardDetails,
@@ -284,10 +295,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
         );
         return;
       }
-      await _copyToClipboard(value, label);
-      if (!mounted || revision != _visibilityRevision) return;
-      setState(() => _revealedDetails[field] = field.displayValue(value));
-      _scheduleSensitiveHide();
+      await _copyToClipboard(value, label, sensitive: true);
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
@@ -611,7 +619,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
               scheme.primaryContainer;
     final number = details[_CardDetailField.number];
     final expiry = details[_CardDetailField.expiry];
-    final cvv = details[_CardDetailField.cvv];
+    final cvv = sharing ? details[_CardDetailField.cvv] : null;
     var overlays = _card.effectiveOverlayVisibility;
     if (details.containsKey(_CardDetailField.number)) {
       overlays = overlays.withVisible(CardOverlay.cardNumber, true);

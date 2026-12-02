@@ -148,47 +148,57 @@ void main() {
     );
   });
 
-  testWidgets('copying a protected field also reveals it on the card face', (
-    tester,
-  ) async {
-    final copied = <String>[];
-    final messenger =
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
-      if (call.method == 'Clipboard.setData') {
-        copied.add((call.arguments as Map)['text'] as String);
-      }
-      return null;
-    });
-    addTearDown(
-      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
-    );
-    await tester.pumpWidget(_testApp());
-    await tester.tap(find.text('Open card'));
-    await tester.pumpAndSettle();
-
-    WalletCardFace face() => tester.widget(find.byType(WalletCardFace));
-    expect(face().cardNumber, '•••• •••• •••• 1111');
-    expect(face().expiryDate, CardData.hiddenExpiryDate);
-    expect(face().securityCode, isNull);
-
-    for (final label in ['Card Number', 'Expiry Date', 'Security code']) {
-      final copy = find.byTooltip('Copy $label');
-      await tester.ensureVisible(copy);
-      await tester.tap(copy);
+  testWidgets(
+    'copying protected fields preserves visibility and the hide timer',
+    (tester) async {
+      final copied = <String>[];
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      const securityChannel = MethodChannel('cards_wallet/security');
+      messenger.setMockMethodCallHandler(securityChannel, (call) async {
+        expect(call.method, 'copySensitiveText');
+        copied.add(call.arguments as String);
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(securityChannel, null),
+      );
+      await tester.pumpWidget(_testApp());
+      await tester.tap(find.text('Open card'));
       await tester.pumpAndSettle();
-      expect(find.byTooltip('Hide $label'), findsOneWidget);
-    }
-    expect(copied, ['4111111111111111', '12/30', '123']);
-    expect(face().cardNumber, '4111 1111 1111 1111');
-    expect(face().expiryDate, '12/30');
-    expect(face().securityCode, '123');
 
-    await tester.pump(const Duration(seconds: 30));
-    expect(face().cardNumber, '•••• •••• •••• 1111');
-    expect(face().expiryDate, CardData.hiddenExpiryDate);
-    expect(face().securityCode, isNull);
-  });
+      WalletCardFace face() => tester.widget(find.byType(WalletCardFace));
+      Future<void> copyField(String label) async {
+        final copy = find.byTooltip('Copy $label');
+        await tester.ensureVisible(copy);
+        await tester.tap(copy);
+        await tester.pumpAndSettle();
+      }
+
+      for (final label in ['Card Number', 'Expiry Date', 'Security code']) {
+        await copyField(label);
+        expect(find.byTooltip('Show $label'), findsOneWidget);
+      }
+      expect(copied, ['4111111111111111', '12/30', '123']);
+      expect(face().cardNumber, '•••• •••• •••• 1111');
+      expect(face().expiryDate, CardData.hiddenExpiryDate);
+      expect(face().securityCode, isNull);
+      expect(find.text('123'), findsNothing);
+
+      final showNumber = find.byTooltip('Show Card Number');
+      await tester.ensureVisible(showNumber);
+      await tester.tap(showNumber);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 25));
+      await copyField('Card Number');
+      expect(copied.last, '4111111111111111');
+      expect(face().cardNumber, '4111 1111 1111 1111');
+
+      await tester.pump(const Duration(seconds: 6));
+      expect(face().cardNumber, '•••• •••• •••• 1111');
+      expect(find.byTooltip('Show Card Number'), findsOneWidget);
+    },
+  );
 
   testWidgets('individual and global eyes keep the card preview in sync', (
     tester,
@@ -205,11 +215,23 @@ void main() {
     expect(face().expiryDate, '12/30');
     expect(face().cardNumber, '•••• •••• •••• 1111');
 
+    final showCvv = find.byTooltip('Show Security code');
+    await tester.ensureVisible(showCvv);
+    await tester.tap(showCvv);
+    await tester.pumpAndSettle();
+    expect(find.text('123'), findsOneWidget);
+    expect(face().securityCode, isNull);
+
+    await tester.tap(find.byTooltip('Hide Security code'));
+    await tester.pumpAndSettle();
+    expect(find.text('123'), findsNothing);
+
     await tester.tap(find.byTooltip('Show all card details'));
     await tester.pumpAndSettle();
     expect(face().cardNumber, '4111 1111 1111 1111');
     expect(face().expiryDate, '12/30');
-    expect(face().securityCode, '123');
+    expect(find.text('123'), findsOneWidget);
+    expect(face().securityCode, isNull);
 
     await tester.tap(find.byTooltip('Hide all card details'));
     await tester.pumpAndSettle();

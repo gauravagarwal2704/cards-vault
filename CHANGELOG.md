@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.14.6+53] - 2026-12-02
+
+### Fixed
+
+- The Android live scanner can switch to a vertical frame and read card numbers printed in different orientations.
+- Improved RuPay detection and corrected affected cards previously labeled Discover when their details are opened.
+
 ## [1.14.5+52] - 2026-11-26
 
 ### Changed

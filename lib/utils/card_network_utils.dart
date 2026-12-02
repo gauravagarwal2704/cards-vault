@@ -1,6 +1,33 @@
 import '../widgets/wallet_card.dart';
 
 class CardNetworkUtils {
+  // NPCI allocations, including the RuPay range inside Discover’s 65 prefix.
+  // Keep in step with the local Android scanner’s payment-card validator.
+  static const _ruPayBinRanges = [
+    (508500, 508999),
+    (606985, 607984),
+    (608001, 608500),
+    (652150, 653149),
+    (817200, 820199),
+  ];
+
+  static CardNetwork _detectRuPayOrDiscover(String number) {
+    final prefix = number.substring(0, number.length.clamp(0, 6));
+    final first = int.tryParse(prefix.padRight(6, '0'));
+    final last = int.tryParse(prefix.padRight(6, '9'));
+    if (first == null || last == null) return CardNetwork.unknown;
+
+    for (final (start, end) in _ruPayBinRanges) {
+      if (first >= start && last <= end) return CardNetwork.rupay;
+      // Wait for more digits if the current prefix fits both networks.
+      if (first <= end && last >= start) return CardNetwork.unknown;
+    }
+    if (number.startsWith('6011') || (first >= 644000 && last <= 659999)) {
+      return CardNetwork.discover;
+    }
+    return CardNetwork.unknown;
+  }
+
   static CardNetwork detectNetwork(String cardNumber) {
     final cleaned = cardNumber.replaceAll(RegExp(r'[\s\-]'), '');
 
@@ -30,30 +57,8 @@ class CardNetworkUtils {
       }
     }
 
-    // Discover: 6011 is checked ahead of RuPay's broader 60 prefix.
-    if (cleaned.startsWith('6011')) {
-      return CardNetwork.discover;
-    }
-
-    // RuPay: 60, 6521, 6522, 508, 81, 82. Checked before Discover's 65 range
-    // because Indian RuPay BINs 6521/6522 fall inside it.
-    if (cleaned.startsWith('60') ||
-        cleaned.startsWith('6521') ||
-        cleaned.startsWith('6522') ||
-        cleaned.startsWith('508') ||
-        cleaned.startsWith('81') ||
-        cleaned.startsWith('82')) {
-      return CardNetwork.rupay;
-    }
-
-    // Discover: 622126-622925, 644-649, 65
-    if (cleaned.startsWith('65') ||
-        (cleaned.length >= 3 &&
-            int.tryParse(cleaned.substring(0, 3)) != null &&
-            int.parse(cleaned.substring(0, 3)) >= 644 &&
-            int.parse(cleaned.substring(0, 3)) <= 649)) {
-      return CardNetwork.discover;
-    }
+    final ruPayOrDiscover = _detectRuPayOrDiscover(cleaned);
+    if (ruPayOrDiscover != CardNetwork.unknown) return ruPayOrDiscover;
 
     // JCB: starts with 3528-3589
     if (cleaned.length >= 4) {

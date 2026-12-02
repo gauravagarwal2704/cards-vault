@@ -85,6 +85,22 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/instructions" />
 
+    <Button
+        android:id="@+id/orientation_button"
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/stripe_rounded_button_dark"
+        android:minWidth="48dp"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:text="@string/stripe_card_scan_use_portrait"
+        android:textAllCaps="false"
+        android:textColor="@color/stripeButtonDarkText"
+        app:layout_constraintBottom_toTopOf="@id/gallery_button"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
+
     <ProgressBar
         android:id="@+id/scan_progress"
         style="?android:attr/progressBarStyleHorizontal"

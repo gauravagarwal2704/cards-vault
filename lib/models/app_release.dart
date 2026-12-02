@@ -13,6 +13,14 @@ class AppRelease {
 
   static const history = [
     AppRelease(
+      version: '1.14.7',
+      buildNumber: 54,
+      date: '2 December 2026',
+      changes: [
+        'The plus pill beside the bank choices opens the full bank list when adding or editing a card.',
+      ],
+    ),
+    AppRelease(
       version: '1.14.6',
       buildNumber: 53,
       date: '2 December 2026',

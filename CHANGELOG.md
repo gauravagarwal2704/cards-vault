@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.14.7+54] - 2026-12-02
+
+### Changed
+- The plus pill beside the bank choices opens the full bank list when adding or editing a card.
+
 ## [1.14.6+53] - 2026-12-02
 
 ### Added

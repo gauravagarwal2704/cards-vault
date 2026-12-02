@@ -17,8 +17,7 @@ import '../services/encryption_service.dart';
 import '../services/card_attachment_storage.dart';
 import '../services/card_background_storage.dart';
 import '../services/app_log_service.dart';
-import '../widgets/bank_logo.dart';
-import '../widgets/bank_picker_sheet.dart';
+import '../widgets/bank_selection_chips.dart';
 import '../widgets/card_attachments.dart';
 import '../widgets/card_background_picker.dart';
 import '../widgets/card_image_alignment_editor.dart';
@@ -1001,69 +1000,10 @@ class _CardEditScreenState extends State<CardEditScreen> {
     );
   }
 
-  Widget _buildBankSelector() {
-    final themeProvider = context.watch<ThemeProvider>();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Popular Banks',
-          style: AppTypography.caption(
-            color: themeProvider.getSecondaryTextColor(),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: Banks.popular.map((bank) => _buildBankChip(bank)).toList(),
-        ),
-        const SizedBox(height: 16),
-        Material(
-          color: Theme.of(context).colorScheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(16),
-          clipBehavior: Clip.antiAlias,
-          child: ListTile(
-            onTap: _showBankSelectionModal,
-            leading: _selectedBank == null
-                ? const Icon(Icons.account_balance_outlined)
-                : BankLogo(bank: _selectedBank, size: 24, useSmall: true),
-            title: Text(_selectedBank?.name ?? 'Select bank'),
-            trailing: IconButton(
-              tooltip: 'Browse banks',
-              icon: const Icon(Icons.add_rounded),
-              onPressed: _showBankSelectionModal,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildBankChip(BankInfo bank) {
-    final isSelected = _selectedBank?.id == bank.id;
-    final scheme = Theme.of(context).colorScheme;
-    final selectedBackground = Color.alphaBlend(
-      bank.primaryColor.withValues(
-        alpha: scheme.brightness == Brightness.dark ? 0.28 : 0.14,
-      ),
-      scheme.surfaceContainerHighest,
-    );
-
-    return ChoiceChip(
-      selected: isSelected,
-      avatar: BankLogo(bank: bank, size: 18, useSmall: true),
-      label: Text(bank.shortName),
-      backgroundColor: scheme.surfaceContainerHighest,
-      selectedColor: selectedBackground,
-      showCheckmark: false,
-      side: BorderSide(
-        color: isSelected ? bank.primaryColor : scheme.outlineVariant,
-        width: isSelected ? 1.5 : 1,
-      ),
-      onSelected: (_) => setState(() => _selectedBank = bank),
-    );
-  }
+  Widget _buildBankSelector() => BankSelectionChips(
+    selectedBank: _selectedBank,
+    onSelected: (bank) => setState(() => _selectedBank = bank),
+  );
 
   Widget _buildCardBackgroundPicker() {
     return CardBackgroundPicker(
@@ -1163,16 +1103,6 @@ class _CardEditScreenState extends State<CardEditScreen> {
         ),
       ],
     );
-  }
-
-  Future<void> _showBankSelectionModal() async {
-    final bank = await showModalBottomSheet<BankInfo>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => BankPickerSheet(selectedBank: _selectedBank),
-    );
-    if (bank != null && mounted) setState(() => _selectedBank = bank);
   }
 
   Widget _buildSaveAction() {

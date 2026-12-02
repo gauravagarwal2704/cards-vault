@@ -28,6 +28,16 @@ void main() {
       await tester.pumpAndSettle();
 
       final browse = find.byTooltip('Browse banks');
+      final hdfc = find.widgetWithText(ChoiceChip, 'HDFC');
+      final bankChoices = find.ancestor(of: hdfc, matching: find.byType(Wrap));
+      expect(
+        find.descendant(of: bankChoices, matching: browse),
+        findsOneWidget,
+      );
+      expect(
+        find.widgetWithIcon(ActionChip, Icons.add_rounded),
+        findsOneWidget,
+      );
       await tester.ensureVisible(browse);
       await tester.pumpAndSettle();
       await tester.tap(browse);
@@ -44,7 +54,15 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(search, findsNothing);
-      expect(find.text('Slice Small Finance Bank'), findsOneWidget);
+      final slice = find.widgetWithText(ChoiceChip, 'Slice Small Finance Bank');
+      expect(find.descendant(of: bankChoices, matching: slice), findsOneWidget);
+      expect(tester.widget<ChoiceChip>(slice).selected, isTrue);
+
+      await tester.ensureVisible(hdfc);
+      await tester.tap(hdfc);
+      await tester.pumpAndSettle();
+      expect(tester.widget<ChoiceChip>(hdfc).selected, isTrue);
+      expect(slice, findsNothing);
     });
   }
 }

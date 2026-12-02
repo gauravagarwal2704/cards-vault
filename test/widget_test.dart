@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cards_wallet/main.dart';
 import 'package:cards_wallet/models/card_data.dart';
 import 'package:cards_wallet/models/app_release.dart';
+import 'package:cards_wallet/models/app_icon_option.dart';
 import 'package:cards_wallet/models/card_group.dart';
 import 'package:cards_wallet/providers/card_view_provider.dart';
 import 'package:cards_wallet/providers/app_lock_provider.dart';
@@ -678,7 +679,7 @@ void main() {
             widget is Image &&
             widget.image is AssetImage &&
             (widget.image as AssetImage).assetName ==
-                'assets/branding/app_icon_3d.webp',
+                AppIconCatalog.burgundy.assetPath,
       ),
       findsOneWidget,
     );

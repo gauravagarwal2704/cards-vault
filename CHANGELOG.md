@@ -1,29 +1,29 @@
 # Changelog
 
-## [1.15.4+57] - 2026-12-02
+## [1.15.4+58] - 2026-12-02
 
 ### Changed
 - Shared card snapshots show the saved CVV beside the expiry date on the card.
 
-## [1.15.3+56] - 2026-12-02
+## [1.15.3+57] - 2026-12-02
 
 ### Fixed
 - Card snapshots include the saved CVV in a labeled row below the card.
 - Share options have field icons and highlight when selected. The options fit their labels and wrap to the next row.
 
-## [1.15.2+55] - 2026-12-02
+## [1.15.2+56] - 2026-12-02
 
 ### Changed
 - The card share drawer puts field choices and the main share button above separate snapshot and encrypted file actions.
 
-## [1.15.1+54] - 2026-12-02
+## [1.15.1+55] - 2026-12-02
 
 ### Fixed
 - Copy the card number, expiry date, or CVV without revealing it.
 - Android hides copied card values in the system clipboard preview.
 - The eye controls show the CVV only in the card details section.
 
-## [1.15.0+53] - 2026-12-02
+## [1.15.0+54] - 2026-12-02
 
 ### Added
 - Use the eye next to Share to reveal or hide the card number, expiry date, and security code together.
@@ -31,6 +31,13 @@
 
 ### Fixed
 - Copying or revealing a protected field updates both its detail row and the card preview. The fields hide again automatically after 30 seconds.
+
+## [1.14.6+53] - 2026-11-29
+
+### Fixed
+- Regenerated the burgundy runtime icon from its high-resolution master at 768 × 768, reducing it from 138,792 to 20,786 bytes while retaining the existing asset limits.
+- Updated the Settings test to expect the burgundy default icon.
+- Renewed the scanner source review against Stripe v23.26.0 with a dated decision record; retained the pinned offline runtime and the 90-day review requirement.
 
 ## [1.14.5+52] - 2026-11-26
 

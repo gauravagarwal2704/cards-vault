@@ -14,7 +14,7 @@ class AppRelease {
   static const history = [
     AppRelease(
       version: '1.15.4',
-      buildNumber: 57,
+      buildNumber: 58,
       date: '2 December 2026',
       changes: [
         'Shared card snapshots show the saved CVV beside the expiry date on the card.',
@@ -22,7 +22,7 @@ class AppRelease {
     ),
     AppRelease(
       version: '1.15.3',
-      buildNumber: 56,
+      buildNumber: 57,
       date: '2 December 2026',
       changes: [
         'Card snapshots include the saved CVV in a labeled row below the card.',
@@ -31,7 +31,7 @@ class AppRelease {
     ),
     AppRelease(
       version: '1.15.2',
-      buildNumber: 55,
+      buildNumber: 56,
       date: '2 December 2026',
       changes: [
         'The card share drawer puts field choices and the main share button above separate snapshot and encrypted file actions.',
@@ -39,7 +39,7 @@ class AppRelease {
     ),
     AppRelease(
       version: '1.15.1',
-      buildNumber: 54,
+      buildNumber: 55,
       date: '2 December 2026',
       changes: [
         'Copy the card number, expiry date, or CVV without revealing it.',
@@ -49,12 +49,20 @@ class AppRelease {
     ),
     AppRelease(
       version: '1.15.0',
-      buildNumber: 53,
+      buildNumber: 54,
       date: '2 December 2026',
       changes: [
         'Reveal or hide all card details together using the eye next to Share.',
         'Copying or revealing the card number, expiry date, or security code also shows it on the card preview.',
         'Share an image of the card with its full details visible.',
+      ],
+    ),
+    AppRelease(
+      version: '1.14.6',
+      buildNumber: 53,
+      date: '29 November 2026',
+      changes: [
+        'Reduced the burgundy icon download size while keeping its artwork sharp.',
       ],
     ),
     AppRelease(

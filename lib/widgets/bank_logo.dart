@@ -78,9 +78,14 @@ class BankLogo extends StatelessWidget {
     final logoPath = bankId == 'amex' && !useSmall
         ? 'assets/networks/amex.svg'
         : useSmall
-        ? (bank!.logoPathSmall ?? dummyLogoSmall)
-        : (bank!.logoPathLarge ?? dummyLogoLarge);
-    final aspectRatio = useSmall ? null : _wideLogoAspectRatios[bankId];
+        ? bank!.logoPathSmall ?? bank!.logoPath
+        : bank!.logoPathLarge ?? bank!.logoPath;
+    if (logoPath == null) {
+      return showFallback ? _buildFallback(bank) : const SizedBox.shrink();
+    }
+    final aspectRatio = useSmall
+        ? null
+        : bank!.logoAspectRatio ?? _wideLogoAspectRatios[bankId];
 
     if (aspectRatio != null) {
       final isAdaptive = _adaptiveWordmarks.contains(bankId);
@@ -105,13 +110,10 @@ class BankLogo extends StatelessWidget {
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(size / 4),
-      child: SvgPicture.asset(
+      child: _buildLogoImage(
         logoPath,
         width: size,
         height: size,
-        fit: BoxFit.contain,
-        placeholderBuilder: (context) => _buildFallback(bank),
-        errorBuilder: (context, error, stackTrace) => _buildFallback(bank),
         colorFilter: isDarkBackground && !_brandColorLogos.contains(bankId)
             ? const ColorFilter.mode(Colors.white, BlendMode.srcIn)
             : null,
@@ -136,15 +138,12 @@ class BankLogo extends StatelessWidget {
       logoHeight = logoWidth / aspectRatio;
     }
 
-    final logo = SvgPicture.asset(
+    final logo = _buildLogoImage(
       logoPath,
       width: logoWidth,
       height: logoHeight,
-      fit: BoxFit.contain,
       colorMapper: colorMapper,
       colorFilter: colorFilter,
-      placeholderBuilder: (context) => _buildFallback(bank),
-      errorBuilder: (context, error, stackTrace) => _buildFallback(bank),
     );
 
     if (!plated) return logo;
@@ -156,6 +155,34 @@ class BankLogo extends StatelessWidget {
         borderRadius: BorderRadius.circular(size / 5),
       ),
       child: logo,
+    );
+  }
+
+  Widget _buildLogoImage(
+    String path, {
+    required double width,
+    required double height,
+    ColorMapper? colorMapper,
+    ColorFilter? colorFilter,
+  }) {
+    if (path.endsWith('.webp')) {
+      return Image.asset(
+        path,
+        width: width,
+        height: height,
+        fit: BoxFit.contain,
+        errorBuilder: (context, error, stackTrace) => _buildFallback(bank),
+      );
+    }
+    return SvgPicture.asset(
+      path,
+      width: width,
+      height: height,
+      fit: BoxFit.contain,
+      colorMapper: colorMapper,
+      colorFilter: colorFilter,
+      placeholderBuilder: (context) => _buildFallback(bank),
+      errorBuilder: (context, error, stackTrace) => _buildFallback(bank),
     );
   }
 

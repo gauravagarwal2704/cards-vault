@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.15.0+55] - 2026-12-03
+
+- Added home carousel settings for swipe behavior, card spacing, and card size.
+
 ## [1.14.7+54] - 2026-12-03
 
 - Expanded the Indian bank and issuer picker with more providers, logos, and an inline plus button.

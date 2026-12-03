@@ -13,6 +13,14 @@ class AppRelease {
 
   static const history = [
     AppRelease(
+      version: '1.15.0',
+      buildNumber: 55,
+      date: '3 December 2026',
+      changes: [
+        'Added home carousel settings for swipe behavior, card spacing, and card size.',
+      ],
+    ),
+    AppRelease(
       version: '1.14.7',
       buildNumber: 54,
       date: '3 December 2026',

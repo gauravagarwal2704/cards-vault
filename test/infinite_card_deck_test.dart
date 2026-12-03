@@ -1,4 +1,5 @@
 import 'package:cards_wallet/models/card_data.dart';
+import 'package:cards_wallet/models/carousel_options.dart';
 import 'package:cards_wallet/widgets/infinite_card_deck.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +15,7 @@ CardData _card(int index) => CardData(
 Widget _deck({
   ValueChanged<int>? onCardChanged,
   ValueChanged<CardData>? onCardEdit,
+  CarouselOptions options = defaultCarouselOptions,
 }) {
   return MaterialApp(
     home: Scaffold(
@@ -23,6 +25,7 @@ Widget _deck({
           height: 520,
           child: InfiniteCardDeck(
             cards: List.generate(8, _card),
+            options: options,
             onCardChanged: onCardChanged,
             onCardEdit: onCardEdit,
           ),
@@ -99,6 +102,83 @@ void main() {
     expect(selectedIndex, isNotNull);
     expect(selectedIndex, isNot(0));
     expect(find.text('1 / 8'), findsNothing);
+  });
+
+  testWidgets('carousel spacing and size change visible card geometry', (
+    tester,
+  ) async {
+    final front = find.byKey(const ValueKey('deck-card-card-0'));
+    final neighbor = find.byKey(const ValueKey('deck-card-card-1'));
+
+    await tester.pumpWidget(
+      _deck(
+        options: (
+          swipe: CarouselSwipe.balanced,
+          spacing: CarouselSpacing.close,
+          size: CarouselSize.small,
+        ),
+      ),
+    );
+    final smallWidth = tester.getSize(front).width;
+    final closeDistance =
+        tester.getCenter(neighbor).dy - tester.getCenter(front).dy;
+
+    await tester.pumpWidget(
+      _deck(
+        options: (
+          swipe: CarouselSwipe.balanced,
+          spacing: CarouselSpacing.wide,
+          size: CarouselSize.small,
+        ),
+      ),
+    );
+    expect(
+      tester.getCenter(neighbor).dy - tester.getCenter(front).dy,
+      greaterThan(closeDistance),
+    );
+
+    await tester.pumpWidget(
+      _deck(
+        options: (
+          swipe: CarouselSwipe.balanced,
+          spacing: CarouselSpacing.wide,
+          size: CarouselSize.large,
+        ),
+      ),
+    );
+    expect(tester.getSize(front).width, greaterThan(smallWidth));
+    expect(find.text('1 / 8'), findsOneWidget);
+  });
+
+  testWidgets('gliding travels farther than precise for the same fling', (
+    tester,
+  ) async {
+    Future<int> settledIndex(CarouselSwipe swipe) async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      var result = 0;
+      await tester.pumpWidget(
+        _deck(
+          options: (
+            swipe: swipe,
+            spacing: CarouselSpacing.standard,
+            size: CarouselSize.standard,
+          ),
+          onCardChanged: (index) => result = index,
+        ),
+      );
+      await tester.fling(
+        find.byType(InfiniteCardDeck),
+        const Offset(0, -120),
+        1200,
+      );
+      await tester.pumpAndSettle();
+      return result;
+    }
+
+    final precise = await settledIndex(CarouselSwipe.precise);
+    final gliding = await settledIndex(CarouselSwipe.gliding);
+    expect(precise, lessThanOrEqualTo(1));
+    expect(gliding, greaterThan(precise));
   });
 
   testWidgets('horizontal card actions do not move the vertical carousel', (

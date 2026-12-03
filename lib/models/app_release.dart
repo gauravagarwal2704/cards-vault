@@ -13,6 +13,14 @@ class AppRelease {
 
   static const history = [
     AppRelease(
+      version: '1.14.7',
+      buildNumber: 54,
+      date: '3 December 2026',
+      changes: [
+        'Removed the old purple Android startup image so the selected app icon appears as the only branded splash.',
+      ],
+    ),
+    AppRelease(
       version: '1.14.6',
       buildNumber: 53,
       date: '29 November 2026',

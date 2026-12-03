@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.14.7+54] - 2026-12-03
+
+### Fixed
+- Removed the old purple Android startup image so the selected app icon appears as the only branded splash.
+
 ## [1.14.6+53] - 2026-11-29
 
 ### Fixed

@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.15.2+57] - 2026-12-03
+
+- Improved scanning for vertical cards and recognition of RuPay cards.
+
 ## [1.15.1+56] - 2026-12-03
 
 - Updated card detail visibility and sharing, including CVV on shared snapshots.

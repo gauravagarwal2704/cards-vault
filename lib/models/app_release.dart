@@ -13,6 +13,14 @@ class AppRelease {
 
   static const history = [
     AppRelease(
+      version: '1.15.2',
+      buildNumber: 57,
+      date: '3 December 2026',
+      changes: [
+        'Improved scanning for vertical cards and recognition of RuPay cards.',
+      ],
+    ),
+    AppRelease(
       version: '1.15.1',
       buildNumber: 56,
       date: '3 December 2026',

@@ -13,7 +13,6 @@ import com.stripe.android.camera.framework.util.centerOn
 import com.stripe.android.camera.framework.util.minAspectRatioSurroundingSize
 import com.stripe.android.camera.framework.util.size
 import com.stripe.android.camera.framework.util.union
-import com.stripe.android.camera.scanui.ScanFlow
 import com.stripe.android.stripecardscan.cardscan.result.MainLoopAggregator
 import com.stripe.android.stripecardscan.cardscan.result.MainLoopState
 import com.stripe.android.stripecardscan.payment.ml.SSDOcr
@@ -23,13 +22,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicInteger
 
 internal abstract class CardScanFlow(
     private val scanErrorListener: AnalyzerLoopErrorListener
-) : ScanFlow<Unit?, CameraPreviewImage<Bitmap>>,
-    AggregateResultListener<MainLoopAggregator.InterimResult, MainLoopAggregator.FinalResult> {
+) : AggregateResultListener<MainLoopAggregator.InterimResult, MainLoopAggregator.FinalResult> {
 
     /**
      * If this is true, do not start the flow.
@@ -51,14 +50,12 @@ internal abstract class CardScanFlow(
     private var mainLoopJob: Job? = null
     private val analyzerCleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    override fun startFlow(
+    internal fun startFlow(
         context: Context,
         imageStream: Flow<CameraPreviewImage<Bitmap>>,
-        viewFinder: Rect,
+        viewFinder: () -> Rect?,
         lifecycleOwner: LifecycleOwner,
         coroutineScope: CoroutineScope,
-        parameters: Unit?,
-        errorHandler: (e: Exception) -> Unit
     ) = coroutineScope.launch(Dispatchers.Main) {
         if (canceled) {
             return@launch
@@ -82,20 +79,32 @@ internal abstract class CardScanFlow(
             )
             mainLoopAnalyzerPool = analyzerPool
 
+            val portraitFrames = AtomicInteger()
             mainLoop = ProcessBoundAnalyzerLoop(
                 analyzerPool = analyzerPool,
                 resultHandler = it,
                 analyzerLoopErrorListener = scanErrorListener,
             ).apply {
                 mainLoopJob = subscribeTo(
-                    imageStream.map { cameraImage ->
+                    imageStream.mapNotNull { cameraImage ->
+                        val bounds = viewFinder() ?: return@mapNotNull null
+                        // Try different text orientations across frames without
+                        // running extra inferences per frame. Keep testing upright
+                        // as often as all rotated orientations combined.
+                        val rotation = if (bounds.height() > bounds.width()) {
+                            val rotationIndex = portraitFrames.getAndIncrement() % PORTRAIT_ROTATIONS.size
+                            PORTRAIT_ROTATIONS[rotationIndex]
+                        } else {
+                            0f
+                        }
                         SSDOcr.cameraPreviewToInput(
                             cameraImage.image,
                             minAspectRatioSurroundingSize(
-                                cameraImage.viewBounds.size().union(viewFinder.size()),
+                                cameraImage.viewBounds.size().union(bounds.size()),
                                 cameraImage.image.width.toFloat() / cameraImage.image.height
                             ).centerOn(cameraImage.viewBounds),
-                            viewFinder
+                            bounds,
+                            rotation,
                         )
                     },
                     coroutineScope
@@ -112,7 +121,7 @@ internal abstract class CardScanFlow(
         cleanUp()
     }
 
-    override fun cancelFlow() {
+    internal fun cancelFlow() {
         canceled = true
         cleanUp()
     }
@@ -160,6 +169,10 @@ internal abstract class CardScanFlow(
         mainLoopJob = null
 
         return PendingCleanup(analyzerPool, analyzerJob)
+    }
+
+    private companion object {
+        val PORTRAIT_ROTATIONS = floatArrayOf(0f, 90f, 0f, 270f, 0f, 180f)
     }
 
     private data class PendingCleanup(

@@ -120,17 +120,20 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
     });
   }
 
-  /// Older builds stored inconsistent `cardType` labels, and some cards were
-  /// saved as "Unknown" by detectors that missed their BIN range. Falling back
-  /// to the card number recovers the network, and the corrected label is written
-  /// back so list views pick it up too.
+  /// Repairs older unknown labels and Discover labels for known RuPay BINs.
+  /// The corrected label is written back for the saved card and list previews.
   Future<CardNetwork> _resolveNetwork() async {
     final fromType = CardNetworkUtils.networkFromCardType(_card.cardType);
-    if (fromType != CardNetwork.unknown) return fromType;
+    if (fromType != CardNetwork.unknown && fromType != CardNetwork.discover) {
+      return fromType;
+    }
 
     final number = await _card.getDecryptedCardNumber();
     final fromNumber = CardNetworkUtils.detectNetwork(number);
-    if (fromNumber == CardNetwork.unknown) return fromNumber;
+    if (fromNumber == CardNetwork.unknown ||
+        (fromType == CardNetwork.discover && fromNumber != CardNetwork.rupay)) {
+      return fromType;
+    }
 
     final cardId = _card.id;
     if (cardId != null) {

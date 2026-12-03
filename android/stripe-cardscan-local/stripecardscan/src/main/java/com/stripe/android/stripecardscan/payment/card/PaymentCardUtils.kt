@@ -98,7 +98,24 @@ internal data class IssuerData(
  * This list describes the table above. The order of this list indicates priority. Items higher in
  * the list get priority over items lower in the list when selecting by IIN.
  */
-private val ISSUER_TABLE: List<IssuerData> = listOf(
+// Keep NPCI BIN allocations in step with the app’s offline network detector.
+private val RUPAY_ISSUERS = listOf(
+    508500..508999,
+    606985..607984,
+    608001..608500,
+    652150..653149,
+    817200..820199,
+).map { range ->
+    IssuerData(
+        range,
+        CardIssuer.RuPay,
+        listOf(16),
+        listOf(3),
+        LengthPanValidator + LuhnPanValidator,
+    )
+}
+
+private val ISSUER_TABLE: List<IssuerData> = RUPAY_ISSUERS + listOf(
     IssuerData(
         340000..349999,
         CardIssuer.AmericanExpress,

@@ -18,6 +18,7 @@ class AppRelease {
       date: '3 December 2026',
       changes: [
         'Showed a single Android launcher icon in debug and profile builds.',
+        'Stopped the Custom stack hint after one demonstration to avoid drawing frames while idle.',
       ],
     ),
     AppRelease(

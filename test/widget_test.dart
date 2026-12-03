@@ -584,23 +584,14 @@ void main() {
           .opacity,
       1,
     );
-    await tester.pump(const Duration(milliseconds: 2400));
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
     expect(
       tester
           .widget<Opacity>(
             find.byKey(const ValueKey('custom-stack-demo-cycle')),
           )
           .opacity,
-      0,
-    );
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(
-      tester
-          .widget<Opacity>(
-            find.byKey(const ValueKey('custom-stack-demo-cycle')),
-          )
-          .opacity,
-      0,
+      1,
     );
     expect(
       tester

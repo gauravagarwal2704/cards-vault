@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.14.7+54] - 2026-12-03
+
+### Fixed
+- Fixed duplicate Android launcher entries in debug and profile builds.
+
 ## [1.14.6+53] - 2026-11-29
 
 ### Fixed

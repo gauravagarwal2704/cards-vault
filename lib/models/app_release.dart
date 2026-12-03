@@ -13,6 +13,14 @@ class AppRelease {
 
   static const history = [
     AppRelease(
+      version: '1.14.7',
+      buildNumber: 54,
+      date: '3 December 2026',
+      changes: [
+        'Expanded the Indian bank and issuer picker with more providers, logos, and an inline plus button.',
+      ],
+    ),
+    AppRelease(
       version: '1.14.6',
       buildNumber: 53,
       date: '29 November 2026',

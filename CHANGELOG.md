@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.14.7+54] - 2026-12-03
+
+- Expanded the Indian bank and issuer picker with more providers, logos, and an inline plus button.
+
 ## [1.14.6+53] - 2026-11-29
 
 ### Fixed

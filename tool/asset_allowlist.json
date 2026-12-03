@@ -1,8 +1,8 @@
 {
   "packagedDirectories": {
     "assets/branding/": [".webp", ".svg"],
-    "assets/banks-logo-small/": [".svg"],
-    "assets/banks-logo-large/": [".svg"],
+    "assets/banks-logo-small/": [".svg", ".webp"],
+    "assets/banks-logo-large/": [".svg", ".webp"],
     "assets/networks/": [".svg"],
     "assets/card_backgrounds/gradient/": [".webp"],
     "assets/card_backgrounds/dual_tone/": [".webp"],

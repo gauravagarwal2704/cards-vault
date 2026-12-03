@@ -9,7 +9,8 @@ import 'app_log_service.dart';
 enum SupportFeedbackType {
   featureRequest('Feature Request'),
   bugReport('Bug Report'),
-  generalFeedback('General Feedback');
+  generalFeedback('General Feedback'),
+  supportRequest('Support Request');
 
   const SupportFeedbackType(this.label);
 

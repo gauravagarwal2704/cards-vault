@@ -32,6 +32,13 @@ instrumentation smoke test now runs an actual inference with both output
 tensors and requires finite results instead of only opening the model.
 Physical-device camera/NFC validation remains a separate release gate.
 
+## Portrait live scanning and RuPay recognition (fork revision 3)
+
+The live scanner can switch between landscape and portrait viewfinders
+without rebinding CameraX. Portrait crops keep the original framing for
+downstream text OCR, while the model gets an aspect-preserving input and
+samples rotated text across frames. The original model is unchanged.
+
 ## Latest source review
 
 The [29 November 2026 review](reviews/2026-11-29.md) compares the pinned source,
@@ -44,6 +51,8 @@ are retained; lifecycle/allocation hardening candidates are recorded for follow-
   lifecycle detachment occurs before `ON_DESTROY`.
 - `camera-core/.../CameraXAdapter.kt`: clears analyzers, unbinds every use case,
   shuts down the executor safely, and releases camera references.
+- `camera-core/.../CameraView.kt`: switches the window and its border to a
+  portrait card ratio while keeping controls clear of the crop.
 - `camera-core/.../CameraPermissionCheckingActivity.kt`: replaces the removed
   `stripe-core` storage wrapper with app-private Android `SharedPreferences`.
 
@@ -60,16 +69,21 @@ are retained; lifecycle/allocation hardening candidates are recorded for follow-
 
 - `cardscan/CardScanActivity.kt`: removes analytics and Dagger setup; adds the
   CardVault result contract, bounded gallery import, accepted-frame persistence,
-  20-second timeout, lifecycle cleanup, and CardVault scan-state UI.
+  20-second timeout, lifecycle cleanup, CardVault scan-state UI, and the
+  orientation control.
 - `cardscan/CardScanFlow.kt`: waits for in-flight native inference before
-  closing interpreters, preventing teardown races and native crashes.
+  closing interpreters, preventing teardown races and native crashes. It
+  reads updated preview crop bounds and samples portrait text rotations.
 - `cardscan/result/MainLoopAggregator.kt`: requires repeated Luhn-valid PAN
   agreement, retains only the sharpest matching preview crop, and recycles all
   rejected bitmaps.
 - `framework/image/MLImage.kt`: bounds and reuses native RGB input buffers,
   releases them explicitly after inference, and checks allocation arithmetic.
 - `payment/ml/SSDOcr.kt`: exposes one bounded accepted-frame candidate, supports
-  centered gallery crops, and uses only the CPU interpreter configuration.
+  centered gallery crops, prepares aspect-preserving portrait model input,
+  and uses only the CPU interpreter configuration.
+- `payment/card/PaymentCardUtils.kt` and `CardIssuer.kt`: recognize RuPay BIN
+  ranges before the broader Discover, Maestro, and UnionPay rules.
 - `src/main/AndroidManifest.xml`: exposes only the local scan activity and
   camera capability needed by CardVault; no network permission is declared.
 - `src/androidTest/.../LiteRtModelSmokeTest.kt`: verifies that the bundled model

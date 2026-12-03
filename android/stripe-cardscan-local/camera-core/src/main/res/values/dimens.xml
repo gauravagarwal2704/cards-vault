@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <dimen name="stripePortraitFrameMargin">156dp</dimen>
     <item name="stripeViewFinderVerticalBias" description="The vertical position of the view finder. Lower numbers shift the view finder towards the top of the screen" format="float" type="dimen">
         0.5
     </item>

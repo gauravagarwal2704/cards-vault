@@ -2,6 +2,11 @@ package com.stripe.android.stripecardscan.payment.ml
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Rect
 import android.util.Size
 import androidx.annotation.VisibleForTesting
@@ -130,14 +135,15 @@ internal class SSDOcr private constructor(interpreter: InterpreterWrapper) :
         fun cameraPreviewToInput(
             cameraPreviewImage: Bitmap,
             previewBounds: Rect,
-            cardFinder: Rect
+            cardFinder: Rect,
+            rotation: Float,
         ): Input {
             val croppedCard = cropCameraPreviewToViewFinder(
                 cameraPreviewImage,
                 previewBounds,
                 cardFinder,
             )
-            return createInput(croppedCard)
+            return createInput(croppedCard, rotation)
         }
 
         /**
@@ -170,10 +176,41 @@ internal class SSDOcr private constructor(interpreter: InterpreterWrapper) :
             return createInput(cropped)
         }
 
-        private fun createInput(croppedCard: Bitmap): Input {
+        /**
+         * Fit the complete card into the landscape model input without stretching
+         * the digits. Keep the original crop for downstream expiry and name OCR.
+         */
+        private fun fitPortraitInput(card: Bitmap, rotation: Float): Bitmap {
+            val size = Factory.TRAINED_IMAGE_SIZE
+            val source = RectF(0f, 0f, card.width.toFloat(), card.height.toFloat())
+            val rotated = RectF(source)
+            val transform = Matrix().apply {
+                setRotate(rotation)
+                mapRect(rotated)
+            }
+            transform.postConcat(Matrix().apply {
+                setRectToRect(
+                    rotated,
+                    RectF(0f, 0f, size.width.toFloat(), size.height.toFloat()),
+                    Matrix.ScaleToFit.CENTER,
+                )
+            })
+            val input = Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
+            Canvas(input).apply {
+                drawColor(Color.rgb(128, 128, 128))
+                drawBitmap(card, transform, Paint(Paint.FILTER_BITMAP_FLAG))
+            }
+            return input
+        }
+
+        private fun createInput(croppedCard: Bitmap, rotation: Float = 0f): Input {
             var scaledCard: Bitmap? = null
             return try {
-                val scaled = croppedCard.scale(Factory.TRAINED_IMAGE_SIZE)
+                val scaled = if (croppedCard.width < croppedCard.height) {
+                    fitPortraitInput(croppedCard, rotation)
+                } else {
+                    croppedCard.scale(Factory.TRAINED_IMAGE_SIZE)
+                }
                 scaledCard = scaled
                 Input(
                     ssdOcrImage = scaled.toMLImage(

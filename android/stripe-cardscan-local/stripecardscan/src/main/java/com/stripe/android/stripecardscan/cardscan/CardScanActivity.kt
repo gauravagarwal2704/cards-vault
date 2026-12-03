@@ -7,6 +7,7 @@ import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.graphics.PointF
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -73,6 +74,12 @@ internal class CardScanActivity : ScanActivity(), SimpleScanStateful<CardScanSta
     private var galleryImportJob: Job? = null
     private var isGalleryPickerOpen = false
     private var isImportingGallery = false
+    private var portraitCard = false
+
+    // Camera workers run off the main thread. Publish a new, immutable-in-use
+    // rectangle only after the viewfinder has finished laying out.
+    @Volatile
+    private var scanBounds: Rect? = null
 
     private val galleryPicker = registerForActivityResult(
         ActivityResultContracts.GetContent()
@@ -209,6 +216,22 @@ internal class CardScanActivity : ScanActivity(), SimpleScanStateful<CardScanSta
         viewBinding.swapCameraButton.setOnClickListener {
             toggleCamera()
         }
+        portraitCard = savedInstanceState?.getBoolean(PORTRAIT_CARD_KEY) ?: false
+        viewBinding.cameraView.setPortraitCardFrame(portraitCard)
+        viewBinding.orientationButton.setOnClickListener {
+            if (isImportingGallery || isGalleryPickerOpen) return@setOnClickListener
+
+            scanBounds = null
+            portraitCard = !portraitCard
+            viewBinding.cameraView.setPortraitCardFrame(portraitCard)
+            updateOrientationButton()
+            startSessionTimeout()
+        }
+        updateOrientationButton()
+        viewFinderWindow.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            updateScanBounds()
+        }
+
         viewBinding.galleryButton.setOnClickListener {
             if (!isImportingGallery && !isGalleryPickerOpen) {
                 sessionTimeoutJob?.cancel()
@@ -239,6 +262,25 @@ internal class CardScanActivity : ScanActivity(), SimpleScanStateful<CardScanSta
         displayState(requireNotNull(scanState), scanStatePrevious)
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean(PORTRAIT_CARD_KEY, portraitCard)
+        super.onSaveInstanceState(outState)
+    }
+
+    private fun updateOrientationButton() {
+        viewBinding.orientationButton.setText(
+            if (portraitCard) R.string.stripe_card_scan_use_landscape
+            else R.string.stripe_card_scan_use_portrait
+        )
+    }
+
+    private fun updateScanBounds() {
+        val bounds = viewFinderWindow.asRect()
+        if (bounds.isEmpty) return
+        scanBounds = bounds
+        viewFinderBackground.setViewFinderRect(bounds)
+    }
+
     override fun onResume() {
         super.onResume()
         scanState = CardScanState.NotFound
@@ -262,8 +304,7 @@ internal class CardScanActivity : ScanActivity(), SimpleScanStateful<CardScanSta
 
     override fun onCameraReady() {
         previewFrame.post {
-            viewFinderBackground
-                .setViewFinderRect(viewFinderWindow.asRect())
+            updateScanBounds()
             startCameraAdapter()
         }
     }
@@ -276,13 +317,9 @@ internal class CardScanActivity : ScanActivity(), SimpleScanStateful<CardScanSta
         scanFlow.startFlow(
             context = this,
             imageStream = cameraStream,
-            viewFinder = viewBinding.cameraView.viewFinderWindowView.asRect(),
+            viewFinder = { scanBounds },
             lifecycleOwner = this,
             coroutineScope = this,
-            parameters = null,
-            errorHandler = { e ->
-                scanErrorListener.onResultFailure(e)
-            }
         )
     }
 
@@ -595,6 +632,7 @@ internal class CardScanActivity : ScanActivity(), SimpleScanStateful<CardScanSta
     }
 
     private companion object {
+        const val PORTRAIT_CARD_KEY = "portrait_card"
         const val SCAN_SESSION_TIMEOUT_MILLIS = 20_000L
         const val MAX_GALLERY_IMAGE_BYTES = 30L * 1024L * 1024L
         const val MAX_GALLERY_DECODE_SIDE = 2048

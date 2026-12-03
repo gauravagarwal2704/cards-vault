@@ -735,6 +735,46 @@ void main() {
 
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -1600));
     await tester.pumpAndSettle();
+    expect(find.text('Share with friends'), findsOneWidget);
+    expect(find.text('Rate on Google Play'), findsOneWidget);
+    const shareChannel = MethodChannel('dev.fluttercommunity.plus/share');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    MethodCall? shareCall;
+    messenger.setMockMethodCallHandler(shareChannel, (call) async {
+      shareCall = call;
+      return 'test-recipient';
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(shareChannel, null));
+    final shareLink = find.byKey(const ValueKey('share-app-link'));
+    await tester.ensureVisible(shareLink);
+    await tester.pumpAndSettle();
+    await tester.tap(shareLink);
+    await tester.pumpAndSettle();
+    expect(shareCall?.method, 'share');
+    final sharedText = shareCall?.arguments['text'] as String?;
+    expect(sharedText, startsWith('Try CardVault!'));
+    expect(
+      sharedText,
+      endsWith(
+        'https://play.google.com/store/apps/details?id=com.cardswallet.cards_vault',
+      ),
+    );
+
+    final feedbackLink = find.byKey(const ValueKey('feedback-support-link'));
+    await tester.ensureVisible(feedbackLink);
+    await tester.pumpAndSettle();
+    await tester.tap(feedbackLink);
+    await tester.pumpAndSettle();
+    expect(find.byType(FeedbackSupportScreen), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('feedback-type-field')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Support Request').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Support Request'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
     await tester.ensureVisible(
       find.byKey(const ValueKey('change-history-link')),
     );

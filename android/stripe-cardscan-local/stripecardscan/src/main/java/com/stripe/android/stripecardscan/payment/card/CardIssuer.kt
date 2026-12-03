@@ -7,6 +7,7 @@ sealed class CardIssuer(open val displayName: String) {
     data object AmericanExpress : CardIssuer("American Express")
     data class Custom(override val displayName: String) : CardIssuer(displayName)
     data object DinersClub : CardIssuer("Diners Club")
+    data object RuPay : CardIssuer("RuPay")
     data object Discover : CardIssuer("Discover")
     data object JCB : CardIssuer("JCB")
     data object MasterCard : CardIssuer("MasterCard")

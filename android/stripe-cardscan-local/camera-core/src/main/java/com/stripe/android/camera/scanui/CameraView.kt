@@ -59,6 +59,7 @@ class CameraView : ConstraintLayout {
     private var borderDrawable: Int = NO_BORDER
 
     private var viewFinderType: ViewFinderType = ViewFinderType.CreditCard
+    private var portraitCardFrame = false
 
     /**
      * Constructor when created programmatically. Leaving [borderDrawable] and
@@ -185,6 +186,12 @@ class CameraView : ConstraintLayout {
         }
     }
 
+    /** Changes the scan window and its border together without rebinding the camera. */
+    fun setPortraitCardFrame(portrait: Boolean) {
+        portraitCardFrame = portrait
+        if (isLaidOut) setupUiConstraints()
+    }
+
     private fun setupBorder() {
         if (borderDrawable != NO_BORDER) {
             // TODO(ccen) when border is set, need to also set the background of viewFinderWindow
@@ -217,10 +224,19 @@ class CameraView : ConstraintLayout {
                 view.constrainToParent(this)
             }
         } else {
+            val verticalMargin = if (portraitCardFrame) {
+                // Keep the taller window between the scanner instructions and actions.
+                val controlsHeight = resources.getDimensionPixelSize(R.dimen.stripePortraitFrameMargin)
+                maxOf(viewFinderMargin, min(controlsHeight, height / 4))
+            } else {
+                viewFinderMargin
+            }
+            val aspectRatio =
+                if (portraitCardFrame) PORTRAIT_CARD_ASPECT_RATIO else viewFinderType.aspectRatio
             listOf(viewFinderWindowView, viewFinderBorderView).forEach { view ->
                 view.layoutParams = LayoutParams(0, 0).apply {
-                    topMargin = viewFinderMargin
-                    bottomMargin = viewFinderMargin
+                    topMargin = verticalMargin
+                    bottomMargin = verticalMargin
                     marginStart = viewFinderMargin
                     marginEnd = viewFinderMargin
                 }
@@ -235,7 +251,7 @@ class CameraView : ConstraintLayout {
                         it.id,
                         context.getFloatResource(R.dimen.stripeViewFinderHorizontalBias)
                     )
-                    setDimensionRatio(it.id, viewFinderType.aspectRatio)
+                    setDimensionRatio(it.id, aspectRatio)
                 }
             }
         }
@@ -255,6 +271,7 @@ class CameraView : ConstraintLayout {
          */
         const val FILL_ASPECT_RATIO = ""
         const val CREDIT_CARD_ASPECT_RATIO = "200:126"
+        const val PORTRAIT_CARD_ASPECT_RATIO = "126:200"
         const val ID_ASPECT_RATIO = "3:2"
         const val PASSPORT_ASPECT_RATIO = "3:2"
         const val NO_BORDER = -1

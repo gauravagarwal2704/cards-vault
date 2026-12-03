@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.15.1+56] - 2026-12-03
+
+- Updated card detail visibility and sharing, including CVV on shared snapshots.
+
 ## [1.15.0+55] - 2026-12-03
 
 - Added home carousel settings for swipe behavior, card spacing, and card size.

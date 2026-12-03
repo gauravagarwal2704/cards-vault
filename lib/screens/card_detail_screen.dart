@@ -1,15 +1,20 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:provider/provider.dart';
 
 import '../models/card_data.dart';
+import '../models/card_overlay_visibility.dart';
 import '../data/banks.dart';
 import '../data/card_designs.dart';
 import '../services/auth_service.dart';
+import '../services/card_snapshot_share.dart';
 import '../services/app_log_service.dart';
 import '../services/secure_card_storage.dart';
 import '../providers/theme_provider.dart';
@@ -26,6 +31,27 @@ import '../theme/app_typography.dart';
 import '../theme/app_motion.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
+import '../theme/app_shapes.dart';
+
+enum _CardDetailField {
+  number('Card Number', 'Card number'),
+  expiry('Expiry Date', 'Expiry date'),
+  cvv('Security code', 'CVV');
+
+  const _CardDetailField(this.label, this.copyLabel);
+  final String label;
+  final String copyLabel;
+
+  Future<String?> read(CardData card) => switch (this) {
+    number => card.getDecryptedCardNumber(),
+    expiry => card.getDecryptedExpiryDate(),
+    cvv => card.getDecryptedCvv(),
+  };
+
+  String? displayValue(String? value) => this == number && value != null
+      ? CardData.formatCardNumber(value)
+      : value;
+}
 
 class CardDetailScreen extends StatefulWidget {
   final CardData card;
@@ -43,15 +69,13 @@ class CardDetailScreen extends StatefulWidget {
 
 class _CardDetailScreenState extends State<CardDetailScreen> {
   final SecureCardStorage _cardStorage = SecureCardStorage();
-  bool _isCardNumberVisible = false;
-  bool _isExpiryVisible = false;
-  bool _isCvvVisible = false;
+  final _revealedDetails = <_CardDetailField, String?>{};
+  int _visibilityRevision = 0;
   late CardData _card;
 
   /// Held in state rather than resolved with a FutureBuilder so the card face
   /// does not flash placeholder text on every rebuild.
   String? _cardholderName;
-  String? _expiryDate;
   CardNetwork _network = CardNetwork.unknown;
   Timer? _hideSensitiveTimer;
   int? _cardDragPointer;
@@ -82,23 +106,16 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
   void _scheduleSensitiveHide() {
     _hideSensitiveTimer?.cancel();
     _hideSensitiveTimer = Timer(const Duration(seconds: 30), () {
-      if (!mounted) return;
-      setState(() {
-        _isCardNumberVisible = false;
-        _isExpiryVisible = false;
-        _isCvvVisible = false;
-      });
+      if (mounted) _hideDetails(_CardDetailField.values);
     });
   }
 
   Future<void> _loadCardFaceDetails() async {
     final name = await _card.getDecryptedCardholderName();
-    final expiry = await _card.getDecryptedExpiryDate();
     final network = await _resolveNetwork();
     if (!mounted) return;
     setState(() {
       _cardholderName = name;
-      _expiryDate = expiry;
       _network = network;
     });
   }
@@ -156,62 +173,93 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
     return authenticated;
   }
 
-  Future<void> _toggleCardNumberVisibility() async {
-    if (_isCardNumberVisible) {
-      setState(() => _isCardNumberVisible = false);
-      AppLogService.instance.action('Card details', 'Hid card number');
+  bool get _allDetailsVisible =>
+      _revealedDetails.length == _CardDetailField.values.length;
+
+  void _hideDetails(Iterable<_CardDetailField> fields) {
+    setState(() {
+      _visibilityRevision++;
+      for (final field in fields) {
+        _revealedDetails.remove(field);
+      }
+    });
+    if (_revealedDetails.isEmpty) _hideSensitiveTimer?.cancel();
+  }
+
+  Future<void> _toggleAllDetails() async {
+    if (_allDetailsVisible) {
+      _hideDetails(_CardDetailField.values);
       return;
     }
-    if (await _ensureAuthenticated(
-          action: ProtectedAction.revealCardDetails,
-          reason: 'Authenticate to view card number',
-        ) &&
-        mounted) {
+    await _revealDetails(
+      _CardDetailField.values,
+      reason: 'Authenticate to view all card details',
+    );
+  }
+
+  Future<void> _toggleDetail(_CardDetailField field) async {
+    if (_revealedDetails.containsKey(field)) {
+      _hideDetails([field]);
+      return;
+    }
+    await _revealDetails([
+      field,
+    ], reason: 'Authenticate to view ${field.label.toLowerCase()}');
+  }
+
+  Future<void> _revealDetails(
+    List<_CardDetailField> fields, {
+    required String reason,
+  }) async {
+    final revision = _visibilityRevision;
+    final authenticated = await _ensureAuthenticated(
+      action: ProtectedAction.revealCardDetails,
+      reason: reason,
+    );
+    if (!authenticated || !mounted || revision != _visibilityRevision) return;
+
+    try {
+      final details = await _readDetails(fields);
+      if (!mounted || revision != _visibilityRevision) return;
       HapticFeedback.selectionClick();
-      setState(() => _isCardNumberVisible = true);
-      AppLogService.instance.action('Card details', 'Revealed card number');
+      setState(() => _revealedDetails.addAll(details));
       _scheduleSensitiveHide();
+      AppLogService.instance.action(
+        'Card details',
+        'Revealed protected fields',
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('The card details could not be revealed.'),
+        ),
+      );
     }
   }
 
-  Future<void> _toggleExpiryVisibility() async {
-    if (_isExpiryVisible) {
-      setState(() => _isExpiryVisible = false);
-      AppLogService.instance.action('Card details', 'Hid expiry date');
-      return;
-    }
-    if (await _ensureAuthenticated(
-          action: ProtectedAction.revealCardDetails,
-          reason: 'Authenticate to view expiry date',
-        ) &&
-        mounted) {
-      HapticFeedback.selectionClick();
-      setState(() => _isExpiryVisible = true);
-      AppLogService.instance.action('Card details', 'Revealed expiry date');
-      _scheduleSensitiveHide();
-    }
+  Future<Map<_CardDetailField, String?>> _readDetails(
+    List<_CardDetailField> fields,
+  ) async {
+    final values = await Future.wait(
+      fields.map((field) async => field.displayValue(await field.read(_card))),
+    );
+    return Map.fromIterables(fields, values);
   }
 
-  Future<void> _toggleCvvVisibility() async {
-    if (_isCvvVisible) {
-      setState(() => _isCvvVisible = false);
-      AppLogService.instance.action('Card details', 'Hid CVV');
-      return;
+  Future<void> _copyToClipboard(
+    String text,
+    String label, {
+    bool sensitive = false,
+  }) async {
+    if (sensitive &&
+        !kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.android) {
+      await const MethodChannel('cards_wallet/security')
+          .invokeMethod<void>('copySensitiveText', text);
+    } else {
+      await Clipboard.setData(ClipboardData(text: text));
     }
-    if (await _ensureAuthenticated(
-          action: ProtectedAction.revealCardDetails,
-          reason: 'Authenticate to view CVV',
-        ) &&
-        mounted) {
-      HapticFeedback.selectionClick();
-      setState(() => _isCvvVisible = true);
-      AppLogService.instance.action('Card details', 'Revealed CVV');
-      _scheduleSensitiveHide();
-    }
-  }
-
-  Future<void> _copyToClipboard(String text, String label) async {
-    await Clipboard.setData(ClipboardData(text: text));
     AppLogService.instance.action(
       'Card details',
       'Copied protected field',
@@ -228,49 +276,32 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
     }
   }
 
-  Future<void> _copyCardNumber() async {
-    final ok = await _ensureAuthenticated(
+  Future<void> _copyDetail(_CardDetailField field) async {
+    final label = field.copyLabel;
+    final authenticated = await _ensureAuthenticated(
       action: ProtectedAction.copyCardDetails,
-      reason: 'Authenticate to copy card number',
+      reason: 'Authenticate to copy $label',
     );
-    if (!ok) return;
-    final number = await _card.getDecryptedCardNumber();
-    if (!mounted) return;
-    await _copyToClipboard(number, 'Card number');
-  }
+    if (!authenticated || !mounted) return;
 
-  Future<void> _copyExpiry() async {
-    final ok = await _ensureAuthenticated(
-      action: ProtectedAction.copyCardDetails,
-      reason: 'Authenticate to copy expiry date',
-    );
-    if (!ok) return;
-    final expiry = await _card.getDecryptedExpiryDate();
-    if (!mounted) return;
-    await _copyToClipboard(expiry, 'Expiry date');
-  }
-
-  Future<void> _copyCvv() async {
-    final ok = await _ensureAuthenticated(
-      action: ProtectedAction.copyCardDetails,
-      reason: 'Authenticate to copy CVV',
-    );
-    if (!ok) return;
-    final cvv = await _card.getDecryptedCvv();
-    if (!mounted) return;
-    if (cvv == null || cvv.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('No CVV saved for this card'),
-          backgroundColor: AppSemanticColors.of(context).warning,
-        ),
-      );
-      return;
+    try {
+      final value = await field.read(_card);
+      if (!mounted) return;
+      if (value == null || value.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('No $label saved for this card'),
+            backgroundColor: AppSemanticColors.of(context).warning,
+          ),
+        );
+        return;
+      }
+      await _copyToClipboard(value, label, sensitive: true);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('$label could not be copied.')));
     }
-    if (!_isCvvVisible) {
-      setState(() => _isCvvVisible = true);
-    }
-    await _copyToClipboard(cvv, 'CVV');
   }
 
   Future<void> _deleteCard() async {
@@ -439,26 +470,40 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => _ShareBottomSheet(card: _card),
+      useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppShapes.radiusExtraLarge),
+        ),
+      ),
+      builder: (context) =>
+          _ShareBottomSheet(card: _card, showSnapshot: _showCardSnapshot),
+    );
+  }
+
+  Future<void> _showCardSnapshot(BuildContext sheetContext) async {
+    final details = await _readDetails(_CardDetailField.values);
+    final cardholderName = await _card.getDecryptedCardholderName();
+    if (!mounted || !sheetContext.mounted) return;
+
+    await showDialog<void>(
+      context: sheetContext,
+      builder: (context) => _CardSnapshotDialog(
+        card: _buildCardFace(
+          context,
+          details: details,
+          cardholderName: cardholderName,
+          sharing: true,
+        ),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final bank = _card.bankId != null ? Banks.getById(_card.bankId!) : null;
-    final design = _card.designId != null
-        ? CardDesigns.getById(_card.designId!)
-        : null;
-    final primaryColor = _card.customGradientStartColor != null
-        ? Color(_card.customGradientStartColor!)
-        : design?.primaryColor ?? bank?.primaryColor ?? scheme.primary;
-    final secondaryColor = _card.customGradientEndColor != null
-        ? Color(_card.customGradientEndColor!)
-        : design?.secondaryColor ??
-              bank?.secondaryColor ??
-              scheme.primaryContainer;
 
     return Scaffold(
       backgroundColor: scheme.surface,
@@ -471,6 +516,18 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
         ),
         actions: [
           IconButton(
+            tooltip: _allDetailsVisible
+                ? 'Hide all card details'
+                : 'Show all card details',
+            icon: Icon(
+              _allDetailsVisible
+                  ? Icons.visibility_off_outlined
+                  : Icons.visibility_outlined,
+            ),
+            onPressed: _toggleAllDetails,
+          ),
+          IconButton(
+            tooltip: 'Share card',
             icon: const Icon(Icons.share_outlined),
             onPressed: _showShareBottomSheet,
           ),
@@ -514,11 +571,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
                   width: 460,
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.all(AppSpacing.xl),
-                    child: _buildCardWidget(
-                      primaryColor,
-                      secondaryColor,
-                      design,
-                    ),
+                    child: _buildCardWidget(),
                   ),
                 ),
                 const VerticalDivider(width: 1),
@@ -542,7 +595,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildCardWidget(primaryColor, secondaryColor, design),
+                    _buildCardWidget(),
                     const SizedBox(height: AppSpacing.xxl),
                     _buildDetailsSection(),
                   ],
@@ -555,12 +608,36 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
     );
   }
 
-  Widget _buildCardWidget(
-    Color primaryColor,
-    Color secondaryColor,
-    CardDesign? design,
-  ) {
-    final bank = _card.bankId != null ? Banks.getById(_card.bankId!) : null;
+  Widget _buildCardFace(
+    BuildContext context, {
+    required Map<_CardDetailField, String?> details,
+    required String? cardholderName,
+    bool sharing = false,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    final bank = Banks.getById(_card.bankId ?? '');
+    final design = CardDesigns.getById(_card.designId ?? '');
+    final primaryColor = _card.customGradientStartColor != null
+        ? Color(_card.customGradientStartColor!)
+        : design?.primaryColor ?? bank?.primaryColor ?? scheme.primary;
+    final secondaryColor = _card.customGradientEndColor != null
+        ? Color(_card.customGradientEndColor!)
+        : design?.secondaryColor ??
+              bank?.secondaryColor ??
+              scheme.primaryContainer;
+    final number = details[_CardDetailField.number];
+    final expiry = details[_CardDetailField.expiry];
+    final cvv = sharing ? details[_CardDetailField.cvv]?.trim() : null;
+    var overlays = _card.effectiveOverlayVisibility;
+    if (details.containsKey(_CardDetailField.number)) {
+      overlays = overlays.withVisible(CardOverlay.cardNumber, true);
+    }
+    if (details.containsKey(_CardDetailField.expiry)) {
+      overlays = overlays.withVisible(CardOverlay.expiryDate, true);
+    }
+    if (sharing) {
+      overlays = overlays.withVisible(CardOverlay.cardholderName, true);
+    }
 
     final textColor =
         design?.foregroundColor ??
@@ -568,7 +645,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
             ? CardContrast.ivory
             : CardContrast.bestForeground([primaryColor, secondaryColor]));
 
-    final card = AspectRatio(
+    return AspectRatio(
       aspectRatio: 1.586,
       child: CardBackgroundSurface(
         design: design,
@@ -581,25 +658,30 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
         fallbackPrimaryColor: primaryColor,
         fallbackSecondaryColor: secondaryColor,
         borderRadius: BorderRadius.circular(20),
+        showShadow: !sharing,
         child: WalletCardFace(
-          overlayVisibility: _card.effectiveOverlayVisibility,
+          overlayVisibility: overlays,
           bank: bank,
           network: _network,
           categoryName: _card.categoryName,
           nickname: _card.cardNickname ?? '',
-          cardNumber: _card.maskedCardNumber,
-          cardholderName: _cardholderName ?? '—',
-          // Mirrors the reveal state below, so the card face can never leak
-          // the expiry date ahead of authentication.
-          expiryDate: _isExpiryVisible
-              ? (_expiryDate ?? CardData.hiddenExpiryDate)
-              : CardData.hiddenExpiryDate,
+          cardNumber: number ?? _card.maskedCardNumber,
+          cardholderName: cardholderName ?? '—',
+          expiryDate: expiry ?? CardData.hiddenExpiryDate,
+          snapshotSecurityCode: cvv?.isNotEmpty == true ? cvv : null,
           backgroundColor: primaryColor,
           foregroundColor: textColor,
         ),
       ),
     );
+  }
 
+  Widget _buildCardWidget() {
+    final card = _buildCardFace(
+      context,
+      details: _revealedDetails,
+      cardholderName: _cardholderName,
+    );
     final cardWithHero = _card.id == null || AppMotion.reduceMotion(context)
         ? card
         : WalletCardHero(tag: 'wallet-card-${_card.id}', child: card);
@@ -649,36 +731,20 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
         _buildDetailCard([
           _buildDetailRow(
             icon: Icons.credit_card,
-            label: 'Card Number',
-            value: _isCardNumberVisible ? null : _card.maskedCardNumber,
-            futureValue: _isCardNumberVisible
-                ? _card.getFormattedCardNumber()
-                : null,
-            isVisible: _isCardNumberVisible,
-            onToggle: _toggleCardNumberVisibility,
-            onCopy: _copyCardNumber,
+            field: _CardDetailField.number,
+            maskedValue: _card.maskedCardNumber,
           ),
           const Divider(height: 1),
           _buildDetailRow(
             icon: Icons.calendar_today,
-            label: 'Expiry Date',
-            value: _isExpiryVisible ? null : CardData.hiddenExpiryDate,
-            futureValue: _isExpiryVisible
-                ? _card.getDecryptedExpiryDate()
-                : null,
-            isVisible: _isExpiryVisible,
-            onToggle: _toggleExpiryVisibility,
-            onCopy: _copyExpiry,
+            field: _CardDetailField.expiry,
+            maskedValue: CardData.hiddenExpiryDate,
           ),
           const Divider(height: 1),
           _buildDetailRow(
             icon: Icons.lock_outline,
-            label: 'Security code',
-            value: _isCvvVisible ? null : CardData.hiddenCvv,
-            futureValue: _isCvvVisible ? _card.getDecryptedCvv() : null,
-            isVisible: _isCvvVisible,
-            onToggle: _toggleCvvVisibility,
-            onCopy: _copyCvv,
+            field: _CardDetailField.cvv,
+            maskedValue: CardData.hiddenCvv,
           ),
         ]),
         _buildAdditionalInfoSection(),
@@ -768,7 +834,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(title, style: textStyle),
+        Flexible(child: Text(title, style: textStyle)),
         const SizedBox(width: 4),
         IconButton(
           key: iconKey,
@@ -850,13 +916,15 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
 
   Widget _buildDetailRow({
     required IconData icon,
-    required String label,
-    String? value,
-    Future<String?>? futureValue,
-    required bool isVisible,
-    required VoidCallback onToggle,
-    required VoidCallback onCopy,
+    required _CardDetailField field,
+    required String maskedValue,
   }) {
+    final label = field.label;
+    final isVisible = _revealedDetails.containsKey(field);
+    final revealedValue = _revealedDetails[field];
+    final value = isVisible
+        ? (revealedValue?.isNotEmpty == true ? revealedValue! : 'Not set')
+        : maskedValue;
     final themeProvider = context.watch<ThemeProvider>();
     final scheme = Theme.of(context).colorScheme;
 
@@ -889,39 +957,24 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
                   ),
                 ),
                 const SizedBox(height: 2),
-                AnimatedSwitcher(
-                  duration: AppMotion.resolve(context, AppMotion.quick),
-                  child: futureValue != null
-                      ? FutureBuilder<String?>(
-                          key: ValueKey('visible-$label'),
-                          future: futureValue,
-                          builder: (context, snapshot) => Text(
-                            snapshot.data ?? '…',
-                            style: AppTypography.title(
-                              color: themeProvider.getPrimaryTextColor(),
-                            ),
-                          ),
-                        )
-                      : Text(
-                          value ?? '',
-                          key: ValueKey('hidden-$label'),
-                          style: AppTypography.title(
-                            color: themeProvider.getPrimaryTextColor(),
-                          ),
-                        ),
+                Text(
+                  value,
+                  style: AppTypography.title(
+                    color: themeProvider.getPrimaryTextColor(),
+                  ),
                 ),
               ],
             ),
           ),
           _buildCompactIconButton(
             icon: isVisible ? Icons.visibility_off : Icons.visibility,
-            tooltip: isVisible ? 'Hide' : 'Show',
-            onPressed: onToggle,
+            tooltip: isVisible ? 'Hide $label' : 'Show $label',
+            onPressed: () => _toggleDetail(field),
           ),
           _buildCompactIconButton(
             icon: Icons.copy,
-            tooltip: 'Copy',
-            onPressed: onCopy,
+            tooltip: 'Copy $label',
+            onPressed: () => _copyDetail(field),
           ),
         ],
       ),
@@ -948,10 +1001,126 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
   }
 }
 
+class _CardSnapshotDialog extends StatefulWidget {
+  const _CardSnapshotDialog({required this.card});
+
+  final Widget card;
+
+  @override
+  State<_CardSnapshotDialog> createState() => _CardSnapshotDialogState();
+}
+
+class _CardSnapshotDialogState extends State<_CardSnapshotDialog> {
+  final _snapshotKey = GlobalKey();
+  bool _isSharing = false;
+
+  Future<void> _shareSnapshot() async {
+    if (_isSharing) return;
+    setState(() => _isSharing = true);
+
+    try {
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+      final boundary =
+          _snapshotKey.currentContext!.findRenderObject()!
+              as RenderRepaintBoundary;
+      final origin = boundary.localToGlobal(Offset.zero) & boundary.size;
+      final image = await boundary.toImage(pixelRatio: 3);
+      final ByteData? png;
+      try {
+        png = await image.toByteData(format: ui.ImageByteFormat.png);
+      } finally {
+        image.dispose();
+      }
+      if (png == null) throw StateError('Card snapshot did not render');
+      if (!mounted) return;
+
+      await CardSnapshotShare.sharePng(
+        png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes),
+        origin: origin,
+      );
+      AppLogService.instance.action(
+        'Card sharing',
+        'Card snapshot share sheet opened',
+      );
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.of(context).pop();
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('The card snapshot could not be shared.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSharing = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: !_isSharing,
+      child: Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        child: SizedBox(
+          width: 460,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+                  child: Text(
+                    'Share card snapshot',
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
+                ),
+                RepaintBoundary(key: _snapshotKey, child: widget.card),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(24, 16, 24, 0),
+                  child: Text(
+                    'The image includes your full card details. Anyone with a copy can read them.',
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: OverflowBar(
+                    alignment: MainAxisAlignment.end,
+                    spacing: 8,
+                    children: [
+                      TextButton(
+                        onPressed: _isSharing
+                            ? null
+                            : () => Navigator.of(context).pop(),
+                        child: const Text('Cancel'),
+                      ),
+                      FilledButton(
+                        onPressed: _isSharing ? null : _shareSnapshot,
+                        child: Text(
+                          _isSharing ? 'Preparing image…' : 'Share image',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _ShareBottomSheet extends StatefulWidget {
   final CardData card;
+  final Future<void> Function(BuildContext) showSnapshot;
 
-  const _ShareBottomSheet({required this.card});
+  const _ShareBottomSheet({required this.card, required this.showSnapshot});
 
   @override
   State<_ShareBottomSheet> createState() => _ShareBottomSheetState();
@@ -967,6 +1136,29 @@ class _ShareBottomSheetState extends State<_ShareBottomSheet> {
   bool _shareUpiId = false;
   bool _isLoading = false;
   bool _isExportingFile = false;
+  bool _isPreparingSnapshot = false;
+
+  late final _availableBankFields = Future.wait([
+    _hasSavedValue(widget.card.getDecryptedAccountNumber()),
+    _hasSavedValue(widget.card.getDecryptedIfscCode()),
+    _hasSavedValue(widget.card.getDecryptedUpiId()),
+  ]);
+
+  bool get _hasSelectedDetails =>
+      _shareCardNumber ||
+      _shareExpiry ||
+      _shareCvv ||
+      _shareCardholder ||
+      _shareAccountNumber ||
+      _shareIfscCode ||
+      _shareUpiId;
+
+  bool get _isBusy => _isLoading || _isExportingFile || _isPreparingSnapshot;
+
+  Future<bool> _hasSavedValue(Future<String?> value) => value.then(
+    (text) => text?.isNotEmpty == true,
+    onError: (Object _) => false,
+  );
 
   Future<bool> _authorize(ProtectedAction action, String reason) async {
     final authentication =
@@ -987,6 +1179,27 @@ class _ShareBottomSheetState extends State<_ShareBottomSheet> {
       );
     }
     return authenticated;
+  }
+
+  Future<void> _previewSnapshot() async {
+    setState(() => _isPreparingSnapshot = true);
+    try {
+      final allowed = await _authorize(
+        ProtectedAction.shareCardDetails,
+        'Authenticate to share an unmasked card snapshot',
+      );
+      if (allowed && mounted) await widget.showSnapshot(context);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('The card snapshot could not be prepared.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isPreparingSnapshot = false);
+    }
   }
 
   /// Shares the whole card as an encrypted `.cwbak` file: every field, the
@@ -1048,21 +1261,6 @@ class _ShareBottomSheetState extends State<_ShareBottomSheet> {
   }
 
   Future<void> _shareDetails() async {
-    if (!_shareCardNumber &&
-        !_shareExpiry &&
-        !_shareCvv &&
-        !_shareCardholder &&
-        !_shareAccountNumber &&
-        !_shareIfscCode &&
-        !_shareUpiId) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please select at least one detail to share'),
-        ),
-      );
-      return;
-    }
-
     final authenticated = await _authorize(
       ProtectedAction.shareCardDetails,
       'Authenticate to share the selected protected card details',
@@ -1087,8 +1285,7 @@ class _ShareBottomSheetState extends State<_ShareBottomSheet> {
       }
 
       if (_shareCardNumber) {
-        final number = await widget.card.getDecryptedCardNumber();
-        final formatted = _formatCardNumber(number);
+        final formatted = await widget.card.getFormattedCardNumber();
         details.add('Card Number: $formatted');
       }
 
@@ -1148,199 +1345,244 @@ class _ShareBottomSheetState extends State<_ShareBottomSheet> {
     }
   }
 
-  String _formatCardNumber(String number) {
-    if (number.length >= 16) {
-      return '${number.substring(0, 4)} ${number.substring(4, 8)} ${number.substring(8, 12)} ${number.substring(12)}';
-    }
-    return number;
-  }
-
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHigh,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(context).size.height * 0.85,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: scheme.onSurfaceVariant.withValues(alpha: 0.4),
-                  borderRadius: BorderRadius.circular(2),
-                ),
+    return SafeArea(
+      top: false,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            0,
+            AppSpacing.lg,
+            AppSpacing.xl,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Share Card Details',
+                style: AppTypography.pageTitle(color: scheme.onSurface)
+                    .copyWith(fontSize: 22),
               ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              'Share Card Details',
-              style: AppTypography.pageTitle(color: scheme.onSurface)
-                  .copyWith(fontSize: 22),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Select the details you want to share',
-              style: AppTypography.subtitle(color: scheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: 20),
-            _buildShareOption(
-              'Card Number',
-              Icons.credit_card,
-              _shareCardNumber,
-              (value) => setState(() => _shareCardNumber = value ?? false),
-            ),
-            _buildShareOption(
-              'Expiry Date',
-              Icons.calendar_today,
-              _shareExpiry,
-              (value) => setState(() => _shareExpiry = value ?? false),
-            ),
-            _buildShareOption(
-              'CVV',
-              Icons.lock_outline,
-              _shareCvv,
-              (value) => setState(() => _shareCvv = value ?? false),
-            ),
-            _buildShareOption(
-              'Cardholder Name',
-              Icons.person_outline,
-              _shareCardholder,
-              (value) => setState(() => _shareCardholder = value ?? false),
-            ),
-            FutureBuilder<String?>(
-              future: widget.card.getDecryptedAccountNumber(),
-              builder: (context, snapshot) {
-                if (snapshot.data == null) return const SizedBox.shrink();
-                return _buildShareOption(
-                  'Account Number',
-                  Icons.account_balance_wallet,
-                  _shareAccountNumber,
-                  (value) =>
-                      setState(() => _shareAccountNumber = value ?? false),
-                );
-              },
-            ),
-            FutureBuilder<String?>(
-              future: widget.card.getDecryptedIfscCode(),
-              builder: (context, snapshot) {
-                if (snapshot.data == null) return const SizedBox.shrink();
-                return _buildShareOption(
-                  'IFSC Code',
-                  Icons.code,
-                  _shareIfscCode,
-                  (value) => setState(() => _shareIfscCode = value ?? false),
-                );
-              },
-            ),
-            FutureBuilder<String?>(
-              future: widget.card.getDecryptedUpiId(),
-              builder: (context, snapshot) {
-                if (snapshot.data == null) return const SizedBox.shrink();
-                return _buildShareOption(
-                  'UPI ID',
-                  Icons.qr_code,
-                  _shareUpiId,
-                  (value) => setState(() => _shareUpiId = value ?? false),
-                );
-              },
-            ),
-            const SizedBox(height: 24),
-            SizedBox(
-              width: double.infinity,
-              height: 54,
-              child: FilledButton.icon(
-                onPressed: _isLoading ? null : _shareDetails,
+              const SizedBox(height: AppSpacing.xxs),
+              Text(
+                'Choose what to share',
+                style: AppTypography.subtitle(color: scheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              _buildFieldChoices(),
+              const SizedBox(height: AppSpacing.lg),
+              FilledButton.icon(
+                onPressed: _isBusy || !_hasSelectedDetails
+                    ? null
+                    : _shareDetails,
                 icon: _isLoading
-                    ? SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(
-                          color: scheme.onPrimary,
-                          strokeWidth: 2,
-                        ),
+                    ? const SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.share_outlined),
                 label: const Text('Share selected details'),
               ),
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              height: 54,
-              child: OutlinedButton(
-                onPressed: _isExportingFile ? null : _shareCardFile,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: scheme.primary,
-                ),
-                child: _isExportingFile
-                    ? SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(
-                          color: scheme.primary,
-                          strokeWidth: 2,
-                        ),
-                      )
-                    : Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.ios_share, size: 20),
-                          const SizedBox(width: 8),
-                          Text(
-                            'Share Full Card File',
-                            style: AppTypography.button(
-                              fontSize: 16,
-                              color: scheme.primary,
-                            ),
-                          ),
-                        ],
-                      ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Sends an encrypted file with all details, notes and photos that the '
-              'recipient can import into CardVault.',
-              style: AppTypography.caption(color: scheme.onSurfaceVariant),
-            ),
-          ],
+              const SizedBox(height: AppSpacing.lg),
+              const Divider(height: 1),
+              const SizedBox(height: AppSpacing.lg),
+              _buildOtherActions(),
+            ],
+          ),
         ),
       ),
+    );
+  }
+
+  Widget _buildFieldChoices() {
+    return FutureBuilder<List<bool>>(
+      future: _availableBankFields,
+      builder: (context, snapshot) {
+        final available = snapshot.data;
+        final choices = [
+          _buildShareOption(
+            'Card number',
+            Icons.credit_card_outlined,
+            _shareCardNumber,
+            (value) => setState(() => _shareCardNumber = value),
+          ),
+          _buildShareOption(
+            'Expiry',
+            Icons.calendar_today_outlined,
+            _shareExpiry,
+            (value) => setState(() => _shareExpiry = value),
+          ),
+          _buildShareOption(
+            'CVV',
+            Icons.lock_outline,
+            _shareCvv,
+            (value) => setState(() => _shareCvv = value),
+          ),
+          _buildShareOption(
+            'Name',
+            Icons.person_outline,
+            _shareCardholder,
+            (value) => setState(() => _shareCardholder = value),
+          ),
+          if (available?[0] == true)
+            _buildShareOption(
+              'Account number',
+              Icons.account_balance_outlined,
+              _shareAccountNumber,
+              (value) => setState(() => _shareAccountNumber = value),
+            ),
+          if (available?[1] == true)
+            _buildShareOption(
+              'IFSC code',
+              Icons.tag,
+              _shareIfscCode,
+              (value) => setState(() => _shareIfscCode = value),
+            ),
+          if (available?[2] == true)
+            _buildShareOption(
+              'UPI ID',
+              Icons.qr_code,
+              _shareUpiId,
+              (value) => setState(() => _shareUpiId = value),
+            ),
+        ];
+
+        return Wrap(
+          spacing: AppSpacing.xs,
+          runSpacing: AppSpacing.xxs,
+          children: choices,
+        );
+      },
     );
   }
 
   Widget _buildShareOption(
     String label,
     IconData icon,
-    bool value,
-    ValueChanged<bool?> onChanged,
+    bool selected,
+    ValueChanged<bool> onSelected,
   ) {
     final scheme = Theme.of(context).colorScheme;
-    return CheckboxListTile(
-      value: value,
-      onChanged: onChanged,
-      title: Row(
+    final foreground = _isBusy
+        ? scheme.onSurface.withValues(alpha: 0.38)
+        : selected
+        ? scheme.onPrimary
+        : scheme.onSurface;
+    return FilterChip(
+      label: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 20, color: scheme.onSurfaceVariant),
-          const SizedBox(width: 12),
-          Text(label, style: AppTypography.listItem(color: scheme.onSurface)),
+          Icon(icon, size: 18, color: foreground),
+          const SizedBox(width: AppSpacing.xs),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
         ],
       ),
-      contentPadding: EdgeInsets.zero,
-      controlAffinity: ListTileControlAffinity.trailing,
-      activeColor: scheme.primary,
+      labelStyle: AppTypography.label(color: foreground),
+      selected: selected,
+      selectedColor: scheme.primary,
+      side: BorderSide(
+        color: selected ? scheme.primary : scheme.outlineVariant,
+      ),
+      onSelected: _isBusy ? null : onSelected,
+      showCheckmark: false,
+      shape: AppShapes.pill,
+      labelPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
+    );
+  }
+
+  bool _useSingleColumn(BuildContext context, double width) =>
+      width < 250 || MediaQuery.textScalerOf(context).scale(14) > 22;
+
+  Widget _buildOtherActions() {
+    final snapshot = _buildShareAction(
+      title: 'Share snapshot',
+      description: 'Preview an image with full card details',
+      icon: Icons.image_outlined,
+      busy: _isPreparingSnapshot,
+      onPressed: _previewSnapshot,
+    );
+    final encryptedFile = _buildShareAction(
+      title: 'Share encrypted file',
+      description: 'Send a password-protected CardVault backup',
+      icon: Icons.lock_outline,
+      busy: _isExportingFile,
+      onPressed: _shareCardFile,
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (_useSingleColumn(context, constraints.maxWidth)) {
+          return Column(
+            spacing: AppSpacing.sm,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [snapshot, encryptedFile],
+          );
+        }
+        return IntrinsicHeight(
+          child: Row(
+            spacing: AppSpacing.sm,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: snapshot),
+              Expanded(child: encryptedFile),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildShareAction({
+    required String title,
+    required String description,
+    required IconData icon,
+    required bool busy,
+    required VoidCallback onPressed,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    return OutlinedButton(
+      onPressed: _isBusy ? null : onPressed,
+      style: OutlinedButton.styleFrom(
+        shape: AppShapes.medium,
+        alignment: Alignment.topCenter,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: AppSpacing.md,
+        ),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(busy ? Icons.hourglass_empty_rounded : icon),
+          const SizedBox(height: AppSpacing.xs),
+          Text(title, textAlign: TextAlign.center),
+          const SizedBox(height: AppSpacing.xxs),
+          Text(
+            description,
+            textAlign: TextAlign.center,
+            style: AppTypography.caption(
+              color: _isBusy
+                  ? scheme.onSurface.withValues(alpha: 0.38)
+                  : scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

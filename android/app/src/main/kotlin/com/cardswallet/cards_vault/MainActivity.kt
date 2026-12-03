@@ -9,8 +9,11 @@ import android.content.pm.PackageManager.NameNotFoundException
 import android.content.res.Configuration
 import android.content.Intent
 import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
 import android.net.Uri
 import android.os.Build
+import android.os.PersistableBundle
 import android.os.StatFs
 import android.os.SystemClock
 import android.view.WindowManager
@@ -131,6 +134,20 @@ class MainActivity: FlutterFragmentActivity() {
         
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
+                "copySensitiveText" -> {
+                    val text = call.arguments as? String
+                    val clipboard = getSystemService(ClipboardManager::class.java)
+                    if (text == null || clipboard == null) {
+                        result.error("clipboard_unavailable", "Could not copy card data.", null)
+                        return@setMethodCallHandler
+                    }
+                    val clip = ClipData.newPlainText("CardVault", text)
+                    clip.description.extras = PersistableBundle().apply {
+                        putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+                    }
+                    clipboard.setPrimaryClip(clip)
+                    result.success(null)
+                }
                 "enableScreenshotPrevention" -> {
                     window.setFlags(
                         WindowManager.LayoutParams.FLAG_SECURE,

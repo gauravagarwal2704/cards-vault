@@ -12,6 +12,7 @@ import 'providers/app_lock_provider.dart';
 import 'providers/app_icon_provider.dart';
 import 'providers/profile_provider.dart';
 import 'services/auth_service.dart';
+import 'services/card_snapshot_share.dart';
 import 'services/home_widget_service.dart';
 import 'models/app_icon_option.dart';
 import 'screens/onboarding_screen.dart';
@@ -32,6 +33,7 @@ void main() {
       final binding = WidgetsFlutterBinding.ensureInitialized();
       AppLogService.instance.startCapture();
       unawaited(DebugLogger.initialize());
+      unawaited(CardSnapshotShare.purgeExpired());
       // Subscribe before the first screen so delayed Google Play purchases are
       // acknowledged even if Settings is not open. Product and price queries
       // remain lazy until the supporter page is opened.

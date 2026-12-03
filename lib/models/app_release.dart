@@ -13,6 +13,14 @@ class AppRelease {
 
   static const history = [
     AppRelease(
+      version: '1.15.6',
+      buildNumber: 60,
+      date: '3 December 2026',
+      changes: [
+        'Showed a single Android launcher icon in debug and profile builds.',
+      ],
+    ),
+    AppRelease(
       version: '1.15.5',
       buildNumber: 59,
       date: '3 December 2026',

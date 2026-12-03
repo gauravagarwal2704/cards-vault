@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.15.6+60] - 2026-12-03
+
+- Showed a single Android launcher icon in debug and profile builds.
+
 ## [1.15.5+59] - 2026-12-03
 
 - Expanded the Indian bank and issuer picker with more providers, logos, and an inline plus button.

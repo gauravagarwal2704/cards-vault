@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.14.7+54] - 2026-12-03
+
+### Fixed
+- The Custom stack hint now stops animating after showing how to stack cards.
+
 ## [1.14.6+53] - 2026-11-29
 
 ### Fixed

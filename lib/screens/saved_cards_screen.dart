@@ -95,14 +95,15 @@ class _CustomStackGuidanceState extends State<_CustomStackGuidance>
     final reduceMotion = AppMotion.reduceMotion(context);
     if (_reduceMotion == reduceMotion) return;
     _reduceMotion = reduceMotion;
+    const stackedCardsPhase = 0.84;
     if (reduceMotion) {
       _controller
         ..stop()
-        ..value = 0.84;
+        ..value = stackedCardsPhase;
     } else {
       _controller
         ..value = 0
-        ..repeat();
+        ..animateTo(stackedCardsPhase);
     }
   }
 
@@ -178,9 +179,7 @@ class _CustomStackDragDemo extends StatelessWidget {
           final cycleOpacity = switch (phase) {
             < 0.04 => 0.0,
             < 0.08 => progress(0.04, 0.08),
-            < 0.90 => 1.0,
-            < 0.96 => 1 - progress(0.90, 0.96),
-            _ => 0.0,
+            _ => 1.0,
           };
 
           const stackLeft = 40.0;

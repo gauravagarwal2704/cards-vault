@@ -5,6 +5,7 @@ import 'package:cards_wallet/models/card_data.dart';
 import 'package:cards_wallet/models/app_release.dart';
 import 'package:cards_wallet/models/app_icon_option.dart';
 import 'package:cards_wallet/models/card_group.dart';
+import 'package:cards_wallet/models/carousel_options.dart';
 import 'package:cards_wallet/providers/card_view_provider.dart';
 import 'package:cards_wallet/providers/app_lock_provider.dart';
 import 'package:cards_wallet/providers/nfc_provider.dart';
@@ -15,6 +16,7 @@ import 'package:cards_wallet/screens/saved_cards_screen.dart';
 import 'package:cards_wallet/screens/developer_options_screen.dart';
 import 'package:cards_wallet/screens/feedback_support_screen.dart';
 import 'package:cards_wallet/widgets/card_tiles_grid.dart';
+import 'package:cards_wallet/widgets/infinite_card_deck.dart';
 import 'package:cards_wallet/widgets/stacked_card_grid.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -332,6 +334,53 @@ void main() {
 
     expect(find.text('No grouping'), findsOneWidget);
     expect(find.byType(CardTilesGrid), findsOneWidget);
+  });
+
+  testWidgets('carousel choices update the deck and persist until reset', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'profile_display_name': 'Avery'});
+
+    Future<void> openHome() async {
+      await tester.pumpWidget(_home(cardLoader: _loadTestCards));
+      await tester.pump(const Duration(milliseconds: 700));
+    }
+
+    CarouselOptions options() =>
+        tester.widget<InfiniteCardDeck>(find.byType(InfiniteCardDeck)).options;
+
+    Future<void> choose<T>(String label) async {
+      await tester.tap(find.byType(DropdownButtonFormField<T>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+    }
+
+    await openHome();
+    expect(options(), defaultCarouselOptions);
+    await tester.tap(find.byTooltip('Customize carousel'));
+    await tester.pumpAndSettle();
+    await choose<CarouselSwipe>('Gliding');
+    await choose<CarouselSpacing>('Wide');
+    await choose<CarouselSize>('Large');
+    const customized = (
+      swipe: CarouselSwipe.gliding,
+      spacing: CarouselSpacing.wide,
+      size: CarouselSize.large,
+    );
+    expect(options(), customized);
+
+    Navigator.of(tester.element(find.text('Reset defaults'))).pop();
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await openHome();
+    expect(options(), customized);
+
+    await tester.tap(find.byTooltip('Customize carousel'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Reset defaults'));
+    await tester.pumpAndSettle();
+    expect(options(), defaultCarouselOptions);
   });
 
   testWidgets('legacy grid preference migrates to ungrouped stacks', (

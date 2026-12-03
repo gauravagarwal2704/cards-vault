@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/carousel_options.dart';
 import '../services/app_log_service.dart';
 
 enum CardViewMode { carousel, stackedGrid }
@@ -64,6 +65,7 @@ extension CardStackByDisplay on CardStackBy {
 class CardViewProvider extends ChangeNotifier {
   static const String _viewModeKey = 'card_view_mode';
   static const String _stackByKey = 'card_stack_by';
+  static const String _carouselOptionsKey = 'card_carousel_options';
 
   /// The grouped grid shipped before stacks existed and only ever grouped by
   /// custom group, so it maps onto the stacked grid on the custom axis.
@@ -72,6 +74,8 @@ class CardViewProvider extends ChangeNotifier {
 
   CardViewMode _viewMode = CardViewMode.carousel;
   CardStackBy _stackBy = CardStackBy.none;
+  CarouselOptions _carouselOptions = defaultCarouselOptions;
+  bool _carouselOptionsChanged = false;
 
   CardViewProvider() {
     _loadPreferences();
@@ -79,6 +83,7 @@ class CardViewProvider extends ChangeNotifier {
 
   CardViewMode get viewMode => _viewMode;
   CardStackBy get stackBy => _stackBy;
+  CarouselOptions get carouselOptions => _carouselOptions;
 
   Future<void> _loadPreferences() async {
     try {
@@ -113,6 +118,25 @@ class CardViewProvider extends ChangeNotifier {
         );
       }
 
+      final savedOptions = prefs.getStringList(_carouselOptionsKey);
+      if (!_carouselOptionsChanged &&
+          savedOptions != null &&
+          savedOptions.length == 3) {
+        _carouselOptions = (
+          swipe: CarouselSwipe.values.firstWhere(
+            (value) => value.name == savedOptions[0],
+            orElse: () => defaultCarouselOptions.swipe,
+          ),
+          spacing: CarouselSpacing.values.firstWhere(
+            (value) => value.name == savedOptions[1],
+            orElse: () => defaultCarouselOptions.spacing,
+          ),
+          size: CarouselSize.values.firstWhere(
+            (value) => value.name == savedOptions[2],
+            orElse: () => defaultCarouselOptions.size,
+          ),
+        );
+      }
       notifyListeners();
     } catch (e, stackTrace) {
       AppLogService.instance.recordFailure(
@@ -170,6 +194,31 @@ class CardViewProvider extends ChangeNotifier {
         category: 'Failure/Preferences',
       );
       debugPrint('Error saving card stack axis: $e');
+    }
+  }
+
+  Future<void> setCarouselOptions(CarouselOptions options) async {
+    if (_carouselOptions == options) return;
+    _carouselOptionsChanged = true;
+    _carouselOptions = options;
+    notifyListeners();
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final current = _carouselOptions;
+      await prefs.setStringList(_carouselOptionsKey, [
+        current.swipe.name,
+        current.spacing.name,
+        current.size.name,
+      ]);
+    } catch (e, stackTrace) {
+      AppLogService.instance.recordFailure(
+        'Save carousel preferences',
+        e,
+        stackTrace,
+        category: 'Failure/Preferences',
+      );
+      debugPrint('Error saving carousel preferences: $e');
     }
   }
 

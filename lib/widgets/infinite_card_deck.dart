@@ -8,6 +8,7 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 
 import '../models/card_data.dart';
+import '../models/carousel_options.dart';
 import '../data/banks.dart';
 import '../data/card_designs.dart';
 import 'wallet_card.dart';
@@ -33,6 +34,7 @@ class InfiniteCardDeck extends StatefulWidget {
   final Set<String> selectedCardIds;
   final bool selectionMode;
   final int initialIndex;
+  final CarouselOptions options;
 
   const InfiniteCardDeck({
     super.key,
@@ -46,6 +48,7 @@ class InfiniteCardDeck extends StatefulWidget {
     this.selectedCardIds = const {},
     this.selectionMode = false,
     this.initialIndex = 0,
+    this.options = defaultCarouselOptions,
   });
 
   @override
@@ -69,10 +72,7 @@ class _InfiniteCardDeckState extends State<InfiniteCardDeck>
 
   // Credit card aspect ratio: 85.6mm x 53.98mm = 1.586:1
   static const double _cardAspectRatio = 1.586;
-  static const double _cardWidthPercent = 0.85;
   static const int _maxVisibleCards = 7;
-  static const double _peekPercent = 0.22;
-  static const double _depthCompression = 0.76;
 
   int _lastReportedIndex = 0;
 
@@ -180,9 +180,22 @@ class _InfiniteCardDeckState extends State<InfiniteCardDeck>
       return;
     }
 
+    final spring = switch (widget.options.swipe) {
+      CarouselSwipe.precise => const SpringDescription(
+        mass: 1,
+        stiffness: 460,
+        damping: 44,
+      ),
+      CarouselSwipe.balanced => AppMotion.carouselSpring,
+      CarouselSwipe.gliding => const SpringDescription(
+        mass: 1,
+        stiffness: 245,
+        damping: 24,
+      ),
+    };
     _animationController.animateWith(
       SpringSimulation(
-        AppMotion.carouselSpring,
+        spring,
         _currentIndex,
         target,
         velocity.clamp(-8.0, 8.0).toDouble(),
@@ -226,10 +239,19 @@ class _InfiniteCardDeckState extends State<InfiniteCardDeck>
 
   void _onVerticalDragEnd(DragEndDetails details) {
     final indexVelocity = -(details.primaryVelocity ?? 0) / _dragPixelsPerCard;
-    final projectedMove = (indexVelocity * 0.16).clamp(-3.0, 3.0);
+    final projectedMove = switch (widget.options.swipe) {
+      CarouselSwipe.precise => 0.0,
+      CarouselSwipe.balanced => (indexVelocity * 0.16).clamp(-3.0, 3.0),
+      CarouselSwipe.gliding => (indexVelocity * 0.28).clamp(-5.0, 5.0),
+    };
     final target = (_currentIndex + projectedMove).roundToDouble();
 
-    _animateToIndex(target, velocity: indexVelocity);
+    _animateToIndex(
+      target,
+      velocity: widget.options.swipe == CarouselSwipe.precise
+          ? 0
+          : indexVelocity,
+    );
   }
 
   void _onCardTapped(int virtualIndex) {
@@ -243,7 +265,8 @@ class _InfiniteCardDeckState extends State<InfiniteCardDeck>
   }
 
   double _packedDistance(double depth) {
-    return (1 - math.pow(_depthCompression, depth)) / (1 - _depthCompression);
+    final compression = widget.options.spacing.depthCompression;
+    return (1 - math.pow(compression, depth)) / (1 - compression);
   }
 
   @override
@@ -260,13 +283,16 @@ class _InfiniteCardDeckState extends State<InfiniteCardDeck>
         behavior: HitTestBehavior.opaque,
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final cardWidth = constraints.maxWidth * _cardWidthPercent;
-            final cardHeight = cardWidth / _cardAspectRatio;
             final indicatorSpace = widget.cards.length > 1 ? 54.0 : 0.0;
-            final stackHeight = math.max(
-              cardHeight,
-              constraints.maxHeight - indicatorSpace,
+            final stackHeight = constraints.maxHeight - indicatorSpace;
+            if (stackHeight <= 0) return const SizedBox.shrink();
+
+            final cardWidth = math.min(
+              constraints.maxWidth * widget.options.size.widthFraction,
+              stackHeight * _cardAspectRatio,
             );
+            if (cardWidth <= 0) return const SizedBox.shrink();
+            final cardHeight = cardWidth / _cardAspectRatio;
             final centerY = (stackHeight - cardHeight) / 2;
             final horizontalPadding = (constraints.maxWidth - cardWidth) / 2;
             final visibleCardCount = math.min(
@@ -281,12 +307,14 @@ class _InfiniteCardDeckState extends State<InfiniteCardDeck>
               0.0,
               (stackHeight - cardHeight) / 2,
             );
+            final spacing = widget.options.spacing;
+            final preferredPeek = cardHeight * spacing.peekFraction;
             final adaptivePeek = maxDepth == 0
-                ? cardHeight * _peekPercent
+                ? preferredPeek
                 : availablePerSide / packedDepth;
             final peekAmount = math.min(
-              cardHeight * _peekPercent,
-              math.max(12.0, adaptivePeek),
+              preferredPeek,
+              adaptivePeek * spacing.fitFraction,
             );
             _dragPixelsPerCard = math.max(72.0, peekAmount * 2.8);
 

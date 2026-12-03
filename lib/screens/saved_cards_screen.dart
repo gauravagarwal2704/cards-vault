@@ -12,6 +12,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../models/card_data.dart';
 import '../models/card_group.dart';
+import '../models/carousel_options.dart';
 import '../services/card_group_storage.dart';
 import '../services/secure_card_storage.dart';
 import '../services/ocr_service.dart';
@@ -1122,6 +1123,7 @@ class _SavedCardsScreenState extends State<SavedCardsScreen>
       case CardViewMode.carousel:
         return InfiniteCardDeck(
           cards: cards,
+          options: viewProvider.carouselOptions,
           onCardTap: _onCardTap,
           onCardLongPress: _startSelection,
           onCardShare: _shareCard,
@@ -1594,24 +1596,35 @@ class _SavedCardsScreenState extends State<SavedCardsScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: double.infinity,
-            child: SegmentedButton<CardViewMode>(
-              expandedInsets: EdgeInsets.zero,
-              showSelectedIcon: false,
-              segments: [
-                for (final mode in CardViewMode.values)
-                  ButtonSegment(
-                    value: mode,
-                    icon: Icon(mode.icon, size: 18),
-                    label: Text(mode.label),
-                  ),
+          Row(
+            children: [
+              Expanded(
+                child: SegmentedButton<CardViewMode>(
+                  expandedInsets: EdgeInsets.zero,
+                  showSelectedIcon: false,
+                  segments: [
+                    for (final mode in CardViewMode.values)
+                      ButtonSegment(
+                        value: mode,
+                        icon: Icon(mode.icon, size: 18),
+                        label: Text(mode.label),
+                      ),
+                  ],
+                  selected: {viewProvider.viewMode},
+                  onSelectionChanged: (selection) {
+                    viewProvider.setViewMode(selection.single);
+                  },
+                ),
+              ),
+              if (viewProvider.viewMode == CardViewMode.carousel) ...[
+                const SizedBox(width: AppSpacing.sm),
+                IconButton.filledTonal(
+                  tooltip: 'Customize carousel',
+                  icon: const Icon(Icons.tune_rounded),
+                  onPressed: _showCarouselOptions,
+                ),
               ],
-              selected: {viewProvider.viewMode},
-              onSelectionChanged: (selection) {
-                viewProvider.setViewMode(selection.single);
-              },
-            ),
+            ],
           ),
           if (_hasActiveFilters) ...[
             const SizedBox(height: AppSpacing.xs),
@@ -1647,6 +1660,108 @@ class _SavedCardsScreenState extends State<SavedCardsScreen>
             ),
           ],
         ],
+      ),
+    );
+  }
+
+  void _showCarouselOptions() {
+    final provider = context.read<CardViewProvider>();
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (sheetContext) => ListenableBuilder(
+        listenable: provider,
+        builder: (context, _) {
+          final options = provider.carouselOptions;
+          return SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Customize carousel',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  _carouselOption(
+                    label: 'Swipe feel',
+                    value: options.swipe,
+                    values: CarouselSwipe.values,
+                    labelFor: (value) => value.label,
+                    onChanged: (value) => provider.setCarouselOptions((
+                      swipe: value,
+                      spacing: options.spacing,
+                      size: options.size,
+                    )),
+                  ),
+                  _carouselOption(
+                    label: 'Card spacing',
+                    value: options.spacing,
+                    values: CarouselSpacing.values,
+                    labelFor: (value) => value.label,
+                    onChanged: (value) => provider.setCarouselOptions((
+                      swipe: options.swipe,
+                      spacing: value,
+                      size: options.size,
+                    )),
+                  ),
+                  _carouselOption(
+                    label: 'Card size',
+                    value: options.size,
+                    values: CarouselSize.values,
+                    labelFor: (value) => value.label,
+                    onChanged: (value) => provider.setCarouselOptions((
+                      swipe: options.swipe,
+                      spacing: options.spacing,
+                      size: value,
+                    )),
+                  ),
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: TextButton(
+                      onPressed: options == defaultCarouselOptions
+                          ? null
+                          : () => provider.setCarouselOptions(
+                              defaultCarouselOptions,
+                            ),
+                      child: const Text('Reset defaults'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _carouselOption<T>({
+    required String label,
+    required T value,
+    required List<T> values,
+    required String Function(T) labelFor,
+    required ValueChanged<T> onChanged,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+      child: DropdownButtonFormField<T>(
+        key: ValueKey(value),
+        initialValue: value,
+        isExpanded: true,
+        decoration: InputDecoration(labelText: label),
+        items: [
+          for (final option in values)
+            DropdownMenuItem(value: option, child: Text(labelFor(option))),
+        ],
+        onChanged: (option) {
+          if (option != null) onChanged(option);
+        },
       ),
     );
   }

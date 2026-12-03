@@ -215,8 +215,10 @@ class CardData {
   String get categoryName =>
       cardCategory == CardCategory.credit ? 'Credit' : 'Debit';
 
-  Future<String> getFormattedCardNumber() async {
-    final cardNumber = await getDecryptedCardNumber();
+  Future<String> getFormattedCardNumber() async =>
+      formatCardNumber(await getDecryptedCardNumber());
+
+  static String formatCardNumber(String cardNumber) {
     if (cardNumber.length >= 16) {
       return '${cardNumber.substring(0, 4)} ${cardNumber.substring(4, 8)} ${cardNumber.substring(8, 12)} ${cardNumber.substring(12)}';
     }

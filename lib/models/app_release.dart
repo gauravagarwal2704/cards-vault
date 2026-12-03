@@ -13,35 +13,17 @@ class AppRelease {
 
   static const history = [
     AppRelease(
-      version: '1.15.2',
-      buildNumber: 57,
-      date: '3 December 2026',
-      changes: [
-        'Improved scanning for vertical cards and recognition of RuPay cards.',
-      ],
-    ),
-    AppRelease(
-      version: '1.15.1',
-      buildNumber: 56,
-      date: '3 December 2026',
-      changes: [
-        'Updated card detail visibility and sharing, including CVV on shared snapshots.',
-      ],
-    ),
-    AppRelease(
-      version: '1.15.0',
-      buildNumber: 55,
-      date: '3 December 2026',
-      changes: [
-        'Added home carousel settings for swipe behavior, card spacing, and card size.',
-      ],
-    ),
-    AppRelease(
-      version: '1.14.7',
-      buildNumber: 54,
+      version: '1.15.5',
+      buildNumber: 59,
       date: '3 December 2026',
       changes: [
         'Expanded the Indian bank and issuer picker with more providers, logos, and an inline plus button.',
+        'Added home carousel settings for swipe behavior, card spacing, and card size.',
+        'Updated card detail visibility and sharing, including CVV on shared snapshots.',
+        'Adjusted the Android launcher icon so the artwork fits inside the icon mask.',
+        'Fixed the welcome screen layout when the keyboard is open.',
+        'Improved scanning for vertical cards and recognition of RuPay cards.',
+        'Added app sharing, Google Play rating, feedback, and support to Settings.',
       ],
     ),
     AppRelease(

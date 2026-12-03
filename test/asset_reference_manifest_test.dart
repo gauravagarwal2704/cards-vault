@@ -68,4 +68,5 @@ const _networkAssets = {
 const _aboutAssets = {
   'assets/branding/bmc-button.svg',
   'assets/branding/github-mark.svg',
+  'assets/branding/google_play.svg',
 };

@@ -102,107 +102,123 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                 ),
               );
             },
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Hero(
-                  tag: 'cardvault-mark',
-                  child: AppIconArtwork(
-                    option: context.watch<AppIconProvider>().selected,
-                    size: 88,
-                    borderRadius: 24,
-                    addSurfaceShadow: true,
-                  ),
-                ),
-                const Spacer(),
-                Text(
-                  'Welcome to\nCardVault',
-                  style: AppTypography.display(
-                    color: colors.onSurface,
-                    fontSize: 42,
-                  ).copyWith(height: 1.04),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  'Your cards, organised and protected on this device.',
-                  style: AppTypography.bodyLarge(
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 18),
-                const Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    _PromiseChip(
-                      icon: Icons.enhanced_encryption_outlined,
-                      label: 'Encrypted',
-                    ),
-                    _PromiseChip(
-                      icon: Icons.phonelink_lock_outlined,
-                      label: 'On-device',
-                    ),
-                    _PromiseChip(
-                      icon: Icons.fingerprint_rounded,
-                      label: 'Biometric',
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 36),
-                TextField(
-                  key: const ValueKey('onboarding-name-field'),
-                  controller: _nameController,
-                  focusNode: _focusNode,
-                  textCapitalization: TextCapitalization.words,
-                  textInputAction: TextInputAction.done,
-                  maxLength: 40,
-                  onSubmitted: (_) => _continue(),
-                  onChanged: (_) => setState(() {}),
-                  decoration: const InputDecoration(
-                    labelText: 'What should we call you?',
-                    hintText: 'Your name',
-                    prefixIcon: Icon(Icons.person_outline),
-                    counterText: '',
-                  ),
-                ),
-                const SizedBox(height: 16),
-                PressableScale(
-                  child: SizedBox(
-                    width: double.infinity,
-                    height: 54,
-                    child: FilledButton.icon(
-                      key: const ValueKey('onboarding-continue'),
-                      onPressed:
-                          _nameController.text.trim().isEmpty || _isSaving
-                          ? null
-                          : _continue,
-                      icon: AnimatedSwitcher(
-                        duration: AppMotion.resolve(context, AppMotion.quick),
-                        child: _isSaving
-                            ? const SizedBox(
-                                key: ValueKey('saving'),
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(
-                                Icons.arrow_forward_rounded,
-                                key: ValueKey('arrow'),
-                              ),
+            child: CustomScrollView(
+              slivers: [
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Hero(
+                        tag: 'cardvault-mark',
+                        child: AppIconArtwork(
+                          option: context.watch<AppIconProvider>().selected,
+                          size: 88,
+                          borderRadius: 24,
+                          addSurfaceShadow: true,
+                        ),
                       ),
-                      label: const Text('Continue'),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Center(
-                  child: Text(
-                    'Your name stays on this device.',
-                    style: AppTypography.caption(
-                      color: colors.onSurfaceVariant,
-                    ),
+                      const Spacer(),
+                      Text(
+                        'Welcome to\nCardVault',
+                        style: AppTypography.display(
+                          color: colors.onSurface,
+                          fontSize: 42,
+                        ).copyWith(height: 1.04),
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        'Your cards, organised and protected on this device.',
+                        style: AppTypography.bodyLarge(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      const Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          _PromiseChip(
+                            icon: Icons.enhanced_encryption_outlined,
+                            label: 'Encrypted',
+                          ),
+                          _PromiseChip(
+                            icon: Icons.phonelink_lock_outlined,
+                            label: 'On-device',
+                          ),
+                          _PromiseChip(
+                            icon: Icons.fingerprint_rounded,
+                            label: 'Biometric',
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 36),
+                      TextField(
+                        key: const ValueKey('onboarding-name-field'),
+                        controller: _nameController,
+                        focusNode: _focusNode,
+                        textCapitalization: TextCapitalization.words,
+                        textInputAction: TextInputAction.done,
+                        scrollPadding: const EdgeInsets.fromLTRB(
+                          20,
+                          20,
+                          20,
+                          88,
+                        ),
+                        maxLength: 40,
+                        onSubmitted: (_) => _continue(),
+                        onChanged: (_) => setState(() {}),
+                        decoration: const InputDecoration(
+                          labelText: 'What should we call you?',
+                          hintText: 'Your name',
+                          prefixIcon: Icon(Icons.person_outline),
+                          counterText: '',
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      PressableScale(
+                        child: SizedBox(
+                          width: double.infinity,
+                          height: 54,
+                          child: FilledButton.icon(
+                            key: const ValueKey('onboarding-continue'),
+                            onPressed:
+                                _nameController.text.trim().isEmpty || _isSaving
+                                ? null
+                                : _continue,
+                            icon: AnimatedSwitcher(
+                              duration: AppMotion.resolve(
+                                context,
+                                AppMotion.quick,
+                              ),
+                              child: _isSaving
+                                  ? const SizedBox(
+                                      key: ValueKey('saving'),
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.arrow_forward_rounded,
+                                      key: ValueKey('arrow'),
+                                    ),
+                            ),
+                            label: const Text('Continue'),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Center(
+                        child: Text(
+                          'Your name stays on this device.',
+                          style: AppTypography.caption(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],

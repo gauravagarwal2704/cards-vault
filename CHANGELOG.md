@@ -1,20 +1,14 @@
 # Changelog
 
-## [1.15.2+57] - 2026-12-03
-
-- Improved scanning for vertical cards and recognition of RuPay cards.
-
-## [1.15.1+56] - 2026-12-03
-
-- Updated card detail visibility and sharing, including CVV on shared snapshots.
-
-## [1.15.0+55] - 2026-12-03
-
-- Added home carousel settings for swipe behavior, card spacing, and card size.
-
-## [1.14.7+54] - 2026-12-03
+## [1.15.5+59] - 2026-12-03
 
 - Expanded the Indian bank and issuer picker with more providers, logos, and an inline plus button.
+- Added home carousel settings for swipe behavior, card spacing, and card size.
+- Updated card detail visibility and sharing, including CVV on shared snapshots.
+- Adjusted the Android launcher icon so the artwork fits inside the icon mask.
+- Fixed the welcome screen layout when the keyboard is open.
+- Improved scanning for vertical cards and recognition of RuPay cards.
+- Added app sharing, Google Play rating, feedback, and support to Settings.
 
 ## [1.14.6+53] - 2026-11-29
 

@@ -778,6 +778,7 @@ class SecureCardStorage {
       ifscCode: map['ifscCode'] as String?,
       upiId: map['upiId'] as String?,
       cardType: map['cardType'] as String,
+      hasManualNetwork: map['hasManualNetwork'] == true,
       id: map['id'] as String?,
       savedDate: map['savedDate'] != null
           ? DateTime.parse(map['savedDate'] as String)

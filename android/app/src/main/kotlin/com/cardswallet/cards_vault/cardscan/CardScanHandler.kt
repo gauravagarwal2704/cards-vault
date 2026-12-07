@@ -2,6 +2,8 @@ package com.cardswallet.cards_vault.cardscan
 
 import android.app.Activity
 import android.content.Intent
+import android.view.WindowManager
+import com.stripe.android.stripecardscan.cardscan.CARD_SCAN_ALLOW_SCREENSHOTS
 import com.stripe.android.stripecardscan.cardscan.CARD_SCAN_RESULT_IMAGE_PATH
 import com.stripe.android.stripecardscan.cardscan.CARD_SCAN_RESULT_PAN
 import com.stripe.android.stripecardscan.cardscan.CARD_SCAN_RESULT_REASON
@@ -42,7 +44,10 @@ class CardScanHandler(
         diagnostic("Native card scan requested", "started", null)
         try {
             activity.startActivityForResult(
-                Intent().setClassName(activity, CARD_SCAN_ACTIVITY),
+                Intent().setClassName(activity, CARD_SCAN_ACTIVITY).putExtra(
+                    CARD_SCAN_ALLOW_SCREENSHOTS,
+                    (activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE) == 0,
+                ),
                 REQUEST_CODE,
             )
         } catch (error: Exception) {

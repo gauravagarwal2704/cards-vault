@@ -1,43 +1,28 @@
 # Changelog
 
+## [1.16.0+62] - 2026-12-07
+
+Includes changes since Play Store 1.14.2. Changes already available on GitHub through 1.15.7 are included.
+
+- Improved Android scanning for vertical cards, including the portrait outline and recognition of printed numbers.
+- Tap the network logo when adding or editing a card to choose its network. Filter Home by network, and keep manual choices in backups.
+- Added Pluxee, Sodexo Meal Pass, and Edenred Ticket Restaurant logos. Removed Google Pay from the network picker.
+- Improved issuer and network logo contrast, kept Mastercard artwork outline-free, and aligned rectangular logos. Fixed missing RuPay logos on Home and reduced their size in previews.
+- Added the selected CardVault logo to the Home header.
+- Restored the default vertical carousel while customization is paused. Cards are opaque, and swiping left shows larger outlined action buttons while fading the cards behind them.
+- Moved Background blur directly below Zoom when editing custom card images.
+- Added an Android Developer options switch to allow screenshots and screen recording.
+- Expanded the Indian bank and issuer picker with more providers, logos, and an inline browse button.
+- Improved RuPay recognition and updated card details and sharing controls. Copied details stay masked, and shared snapshots can include a saved CVV beside expiry.
+- Added app sharing, Google Play ratings, feedback, and support to Settings.
+- Made Orchid and the burgundy CardVault icon the defaults for new installations, with updated launcher, widget, and Play Store artwork.
+- Fixed Android startup branding, duplicate launcher icons in debug and profile builds, the welcome screen when the keyboard is open, and the Custom stack hint replaying while idle.
+- Published CardVault under the MIT license and renewed the review of the pinned offline Android scanner.
+
 ## [1.15.7+61] - 2026-12-03
 
 ### Fixed
 - Removed the old purple Android startup image so the selected app icon appears as the only branded splash.
-
-## [1.15.6+60] - 2026-12-03
-
-### Fixed
-- Showed a single Android launcher icon in debug and profile builds.
-- Stopped the Custom stack hint after one demonstration to avoid drawing frames while idle.
-
-## [1.15.5+59] - 2026-12-03
-
-- Expanded the Indian bank and issuer picker with more providers, logos, and an inline plus button.
-- Added home carousel settings for swipe behavior, card spacing, and card size.
-- Updated card detail visibility and sharing, including CVV on shared snapshots.
-- Adjusted the Android launcher icon so the artwork fits inside the icon mask.
-- Fixed the welcome screen layout when the keyboard is open.
-- Improved scanning for vertical cards and recognition of RuPay cards.
-- Added app sharing, Google Play rating, feedback, and support to Settings.
-
-## [1.14.6+53] - 2026-11-29
-
-### Fixed
-- Regenerated the burgundy runtime icon from its high-resolution master at 768 × 768, reducing it from 138,792 to 20,786 bytes while retaining the existing asset limits.
-- Updated the Settings test to expect the burgundy default icon.
-- Renewed the scanner source review against Stripe v23.26.0 with a dated decision record; retained the pinned offline runtime and the 90-day review requirement.
-
-## [1.14.5+52] - 2026-11-26
-
-### Changed
-- New installations default to the Orchid theme and the burgundy app icon; saved appearance choices remain available.
-- Added a sharp burgundy icon with a golden vault dial to the appearance picker, Android launcher and widgets, and iOS icons, with a matching Play Store PNG derived from a high-resolution master.
-
-## [1.14.4+51] - 2026-11-25
-
-### Changed
-- Released CardVault under the MIT open-source license and updated the README licensing information.
 
 ## [1.14.2+49] - 2026-11-25
 

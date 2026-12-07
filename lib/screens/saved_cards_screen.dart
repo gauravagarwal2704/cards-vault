@@ -10,25 +10,30 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../models/app_icon_option.dart';
 import '../models/card_data.dart';
 import '../models/card_group.dart';
-import '../models/carousel_options.dart';
 import '../services/card_group_storage.dart';
 import '../services/secure_card_storage.dart';
 import '../services/ocr_service.dart';
 import '../services/app_log_service.dart';
 import '../services/auth_service.dart';
+import '../providers/app_icon_provider.dart';
 import '../providers/card_view_provider.dart';
 import '../providers/nfc_provider.dart';
 import '../providers/theme_provider.dart';
 import '../providers/profile_provider.dart';
+import '../widgets/app_icon_artwork.dart';
 import '../widgets/card_tiles_grid.dart';
+import '../widgets/card_network_logo.dart';
+import '../widgets/wallet_card.dart';
 import '../widgets/group_picker_sheet.dart';
 import '../widgets/stacked_card_grid.dart';
 import '../widgets/infinite_card_deck.dart';
 import '../widgets/bank_logo.dart';
 import '../data/banks.dart';
 import '../utils/nfc_availability_prompt.dart';
+import '../utils/card_network_utils.dart';
 import 'card_detail_screen.dart';
 import 'manual_add_card_screen.dart';
 import 'card_camera_screen.dart';
@@ -50,6 +55,11 @@ class SavedCardsScreen extends StatefulWidget {
 
   @override
   State<SavedCardsScreen> createState() => _SavedCardsScreenState();
+}
+
+CardNetwork _filterNetwork(CardData card) {
+  final network = CardNetworkUtils.networkFromCardType(card.cardType);
+  return network == CardNetwork.gpay ? CardNetwork.unknown : network;
 }
 
 String _cardholderKey(String name) =>
@@ -292,6 +302,7 @@ class _SavedCardsScreenState extends State<SavedCardsScreen>
   Set<CardCategory>? _selectedCategories;
   Set<String>? _selectedCardholderNames;
   Set<String>? _selectedBankIds;
+  Set<CardNetwork>? _selectedNetworks;
   Set<String>? _selectedNicknames;
   Set<String>? _selectedGroupIds;
 
@@ -499,8 +510,11 @@ class _SavedCardsScreenState extends State<SavedCardsScreen>
     setState(() => _isLoading = true);
 
     try {
-      final cards =
+      final storedCards =
           await (widget.cardLoader?.call() ?? _cardStorage.loadCards());
+      final cards = await Future.wait(
+        storedCards.map(CardNetworkUtils.withResolvedNetwork),
+      );
       if (!mounted || generation != _loadGeneration) {
         span.complete(details: {'superseded': true});
         return;
@@ -649,6 +663,13 @@ class _SavedCardsScreenState extends State<SavedCardsScreen>
           .toList();
     }
 
+    final networks = _selectedNetworks;
+    if (networks != null && networks.isNotEmpty) {
+      filtered = filtered
+          .where((card) => networks.contains(_filterNetwork(card)))
+          .toList();
+    }
+
     if (_selectedNicknames != null && _selectedNicknames!.isNotEmpty) {
       filtered = filtered
           .where(
@@ -675,6 +696,7 @@ class _SavedCardsScreenState extends State<SavedCardsScreen>
       _selectedCategories = null;
       _selectedCardholderNames = null;
       _selectedBankIds = null;
+      _selectedNetworks = null;
       _selectedNicknames = null;
       _selectedGroupIds = null;
       _searchQuery = '';
@@ -689,6 +711,7 @@ class _SavedCardsScreenState extends State<SavedCardsScreen>
       (_selectedCardholderNames != null &&
           _selectedCardholderNames!.isNotEmpty) ||
       (_selectedBankIds != null && _selectedBankIds!.isNotEmpty) ||
+      (_selectedNetworks?.isNotEmpty ?? false) ||
       (_selectedNicknames != null && _selectedNicknames!.isNotEmpty) ||
       (_selectedGroupIds != null && _selectedGroupIds!.isNotEmpty);
 
@@ -696,6 +719,7 @@ class _SavedCardsScreenState extends State<SavedCardsScreen>
     int count = _searchQuery.trim().isEmpty ? 0 : 1;
     if (_selectedCategories != null) count += _selectedCategories!.length;
     if (_selectedBankIds != null) count += _selectedBankIds!.length;
+    count += _selectedNetworks?.length ?? 0;
     if (_selectedCardholderNames != null) {
       count += _selectedCardholderNames!.length;
     }
@@ -1122,7 +1146,6 @@ class _SavedCardsScreenState extends State<SavedCardsScreen>
       case CardViewMode.carousel:
         return InfiniteCardDeck(
           cards: cards,
-          options: viewProvider.carouselOptions,
           onCardTap: _onCardTap,
           onCardLongPress: _startSelection,
           onCardShare: _shareCard,
@@ -1595,35 +1618,21 @@ class _SavedCardsScreenState extends State<SavedCardsScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: SegmentedButton<CardViewMode>(
-                  expandedInsets: EdgeInsets.zero,
-                  showSelectedIcon: false,
-                  segments: [
-                    for (final mode in CardViewMode.values)
-                      ButtonSegment(
-                        value: mode,
-                        icon: Icon(mode.icon, size: 18),
-                        label: Text(mode.label),
-                      ),
-                  ],
-                  selected: {viewProvider.viewMode},
-                  onSelectionChanged: (selection) {
-                    viewProvider.setViewMode(selection.single);
-                  },
+          SegmentedButton<CardViewMode>(
+            expandedInsets: EdgeInsets.zero,
+            showSelectedIcon: false,
+            segments: [
+              for (final mode in CardViewMode.values)
+                ButtonSegment(
+                  value: mode,
+                  icon: Icon(mode.icon, size: 18),
+                  label: Text(mode.label),
                 ),
-              ),
-              if (viewProvider.viewMode == CardViewMode.carousel) ...[
-                const SizedBox(width: AppSpacing.sm),
-                IconButton.filledTonal(
-                  tooltip: 'Customize carousel',
-                  icon: const Icon(Icons.tune_rounded),
-                  onPressed: _showCarouselOptions,
-                ),
-              ],
             ],
+            selected: {viewProvider.viewMode},
+            onSelectionChanged: (selection) {
+              viewProvider.setViewMode(selection.single);
+            },
           ),
           if (_hasActiveFilters) ...[
             const SizedBox(height: AppSpacing.xs),
@@ -1659,108 +1668,6 @@ class _SavedCardsScreenState extends State<SavedCardsScreen>
             ),
           ],
         ],
-      ),
-    );
-  }
-
-  void _showCarouselOptions() {
-    final provider = context.read<CardViewProvider>();
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      useSafeArea: true,
-      builder: (sheetContext) => ListenableBuilder(
-        listenable: provider,
-        builder: (context, _) {
-          final options = provider.carouselOptions;
-          return SafeArea(
-            top: false,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'Customize carousel',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  _carouselOption(
-                    label: 'Swipe feel',
-                    value: options.swipe,
-                    values: CarouselSwipe.values,
-                    labelFor: (value) => value.label,
-                    onChanged: (value) => provider.setCarouselOptions((
-                      swipe: value,
-                      spacing: options.spacing,
-                      size: options.size,
-                    )),
-                  ),
-                  _carouselOption(
-                    label: 'Card spacing',
-                    value: options.spacing,
-                    values: CarouselSpacing.values,
-                    labelFor: (value) => value.label,
-                    onChanged: (value) => provider.setCarouselOptions((
-                      swipe: options.swipe,
-                      spacing: value,
-                      size: options.size,
-                    )),
-                  ),
-                  _carouselOption(
-                    label: 'Card size',
-                    value: options.size,
-                    values: CarouselSize.values,
-                    labelFor: (value) => value.label,
-                    onChanged: (value) => provider.setCarouselOptions((
-                      swipe: options.swipe,
-                      spacing: options.spacing,
-                      size: value,
-                    )),
-                  ),
-                  Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: TextButton(
-                      onPressed: options == defaultCarouselOptions
-                          ? null
-                          : () => provider.setCarouselOptions(
-                              defaultCarouselOptions,
-                            ),
-                      child: const Text('Reset defaults'),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _carouselOption<T>({
-    required String label,
-    required T value,
-    required List<T> values,
-    required String Function(T) labelFor,
-    required ValueChanged<T> onChanged,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-      child: DropdownButtonFormField<T>(
-        key: ValueKey(value),
-        initialValue: value,
-        isExpanded: true,
-        decoration: InputDecoration(labelText: label),
-        items: [
-          for (final option in values)
-            DropdownMenuItem(value: option, child: Text(labelFor(option))),
-        ],
-        onChanged: (option) {
-          if (option != null) onChanged(option);
-        },
       ),
     );
   }
@@ -1812,6 +1719,8 @@ class _SavedCardsScreenState extends State<SavedCardsScreen>
 
     final themeProvider = context.watch<ThemeProvider>();
     final displayName = context.watch<ProfileProvider>().displayName;
+    final appIcon =
+        context.watch<AppIconProvider?>()?.selected ?? AppIconCatalog.burgundy;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 16, 24, 28),
@@ -1837,11 +1746,27 @@ class _SavedCardsScreenState extends State<SavedCardsScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'CardVault',
-                      style: AppTypography.display(
-                        color: themeProvider.getPrimaryTextColor(),
-                      ).copyWith(height: 1.1),
+                    Row(
+                      children: [
+                        AppIconArtwork(
+                          option: appIcon,
+                          size: 40,
+                          borderRadius: 10,
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              'CardVault',
+                              style: AppTypography.display(
+                                color: themeProvider.getPrimaryTextColor(),
+                              ).copyWith(height: 1.1),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                     AnimatedSwitcher(
                       duration: AppMotion.standard,
@@ -1863,6 +1788,7 @@ class _SavedCardsScreenState extends State<SavedCardsScreen>
           ),
           _buildSearchAction(),
           IconButton(
+            tooltip: 'Filter cards',
             icon: Stack(
               children: [
                 Icon(
@@ -2176,13 +2102,15 @@ class _SavedCardsScreenState extends State<SavedCardsScreen>
       selectedCategories: _selectedCategories,
       selectedCardholderNames: _selectedCardholderNames,
       selectedBankIds: _selectedBankIds,
+      selectedNetworks: _selectedNetworks,
       selectedNicknames: _selectedNicknames,
       selectedGroupIds: _selectedGroupIds,
-      onApply: (categories, cardholders, banks, nicknames, groupIds) {
+      onApply: (categories, cardholders, banks, nicknames, groupIds, networks) {
         setState(() {
           _selectedCategories = categories;
           _selectedCardholderNames = cardholders;
           _selectedBankIds = banks;
+          _selectedNetworks = networks;
           _selectedNicknames = nicknames;
           _selectedGroupIds = groupIds;
         });
@@ -2241,6 +2169,7 @@ class _FilterModal extends StatefulWidget {
   final Set<CardCategory>? selectedCategories;
   final Set<String>? selectedCardholderNames;
   final Set<String>? selectedBankIds;
+  final Set<CardNetwork>? selectedNetworks;
   final Set<String>? selectedNicknames;
   final Set<String>? selectedGroupIds;
   final Function(
@@ -2249,6 +2178,7 @@ class _FilterModal extends StatefulWidget {
     Set<String>?,
     Set<String>?,
     Set<String>?,
+    Set<CardNetwork>?,
   )
   onApply;
 
@@ -2262,6 +2192,7 @@ class _FilterModal extends StatefulWidget {
     this.selectedCategories,
     this.selectedCardholderNames,
     this.selectedBankIds,
+    this.selectedNetworks,
     this.selectedNicknames,
     this.selectedGroupIds,
     required this.onApply,
@@ -2275,6 +2206,7 @@ class _FilterModalState extends State<_FilterModal> {
   late Set<CardCategory> _tempCategories;
   late Set<String> _tempCardholders;
   late Set<String> _tempBanks;
+  late Set<CardNetwork> _tempNetworks;
   late Set<String> _tempNicknames;
   late Set<String> _tempGroups;
 
@@ -2284,6 +2216,7 @@ class _FilterModalState extends State<_FilterModal> {
     _tempCategories = widget.selectedCategories?.toSet() ?? {};
     _tempCardholders = widget.selectedCardholderNames?.toSet() ?? {};
     _tempBanks = widget.selectedBankIds?.toSet() ?? {};
+    _tempNetworks = widget.selectedNetworks?.toSet() ?? {};
     _tempNicknames = widget.selectedNicknames?.toSet() ?? {};
     _tempGroups = widget.selectedGroupIds?.toSet() ?? {};
   }
@@ -2316,6 +2249,10 @@ class _FilterModalState extends State<_FilterModal> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _buildCategorySection(),
+                    if (widget.cards.isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.xl),
+                      _buildNetworksSection(),
+                    ],
                     const SizedBox(height: AppSpacing.xl),
                     _buildGroupsSection(),
                     const SizedBox(height: AppSpacing.xl),
@@ -2341,6 +2278,7 @@ class _FilterModalState extends State<_FilterModal> {
         _tempCategories.isNotEmpty ||
         _tempCardholders.isNotEmpty ||
         _tempBanks.isNotEmpty ||
+        _tempNetworks.isNotEmpty ||
         _tempNicknames.isNotEmpty ||
         _tempGroups.isNotEmpty;
 
@@ -2372,6 +2310,7 @@ class _FilterModalState extends State<_FilterModal> {
                   _tempCategories.clear();
                   _tempCardholders.clear();
                   _tempBanks.clear();
+                  _tempNetworks.clear();
                   _tempNicknames.clear();
                   _tempGroups.clear();
                 });
@@ -2437,6 +2376,75 @@ class _FilterModalState extends State<_FilterModal> {
           }
         });
       },
+    );
+  }
+
+  Widget _buildNetworksSection() {
+    final scheme = Theme.of(context).colorScheme;
+    final networks =
+        {
+          for (final card in widget.cards) _filterNetwork(card),
+          ..._tempNetworks,
+        }.toList()..sort(
+          (a, b) =>
+              CardNetworkUtils.getNetworkName(a)
+                  .compareTo(CardNetworkUtils.getNetworkName(b)),
+        );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Card network',
+          style: AppTypography.title(
+            color: widget.themeProvider.getPrimaryTextColor(),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final network in networks)
+              FilterChip(
+                selected: _tempNetworks.contains(network),
+                showCheckmark: false,
+                label: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ExcludeSemantics(
+                      child: SizedBox(
+                        width: 28,
+                        height: 18,
+                        child: Center(
+                          child: CardNetworkLogo(
+                            cardNumber: '',
+                            forceNetwork: network,
+                            height: 18,
+                            maxWidth: 28,
+                            showPlaceholder: true,
+                            backgroundColor: _tempNetworks.contains(network)
+                                ? scheme.secondaryContainer
+                                : scheme.surfaceContainerHigh,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(CardNetworkUtils.getNetworkName(network)),
+                  ],
+                ),
+                onSelected: (selected) => setState(() {
+                  if (selected) {
+                    _tempNetworks.add(network);
+                  } else {
+                    _tempNetworks.remove(network);
+                  }
+                }),
+              ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -2686,6 +2694,7 @@ class _FilterModalState extends State<_FilterModal> {
                   _tempBanks.isEmpty ? null : _tempBanks,
                   _tempNicknames.isEmpty ? null : _tempNicknames,
                   _tempGroups.isEmpty ? null : _tempGroups,
+                  _tempNetworks.isEmpty ? null : _tempNetworks,
                 );
                 Navigator.pop(context);
               },

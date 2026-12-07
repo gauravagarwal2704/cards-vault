@@ -1,4 +1,7 @@
 import 'package:cards_wallet/data/banks.dart';
+import 'package:cards_wallet/data/card_designs.dart';
+import 'package:cards_wallet/widgets/card_background_surface.dart';
+import 'package:cards_wallet/widgets/card_logo_contrast.dart';
 import 'package:cards_wallet/widgets/bank_logo.dart';
 import 'package:cards_wallet/widgets/wallet_card.dart';
 import 'package:cards_wallet/widgets/wallet_card_face.dart';
@@ -13,7 +16,7 @@ void main() {
     final issuers = Banks.all
         .where((bank) => bank.logoPathLarge?.endsWith('.webp') == true)
         .toList();
-    expect(issuers, hasLength(14));
+    expect(issuers, hasLength(17));
 
     await tester.pumpWidget(
       MaterialApp(
@@ -23,13 +26,7 @@ void main() {
               children: [
                 for (final bank in issuers) ...[
                   BankLogo(bank: bank, size: 18),
-                  BankLogo(
-                    bank: bank,
-                    size: 30,
-                    useSmall: false,
-                    maxWidth: 96,
-                    foregroundColor: Colors.white,
-                  ),
+                  BankLogo(bank: bank, size: 30, useSmall: false, maxWidth: 96),
                 ],
               ],
             ),
@@ -39,7 +36,7 @@ void main() {
     );
 
     final logos = tester.widgetList<Image>(find.byType(Image)).toList();
-    expect(logos, hasLength(28));
+    expect(logos, hasLength(34));
     for (var i = 0; i < issuers.length; i++) {
       final compact = logos[i * 2];
       final card = logos[i * 2 + 1];
@@ -63,72 +60,47 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  Future<SvgPicture> pumpIciciLogo(
-    WidgetTester tester,
-    Color backgroundColor,
-    Color foregroundColor,
+  testWidgets('Axis turns white on the low-contrast gradient only', (
+    tester,
   ) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: Center(
-            child: BankLogo(
-              bank: Banks.getById('icici'),
-              size: 22,
-              useSmall: false,
-              backgroundColor: backgroundColor,
-              foregroundColor: foregroundColor,
-              maxWidth: 96,
+    for (final (id, usesWhite) in [
+      ('gradient_08', true),
+      ('gradient_09', false),
+    ]) {
+      final design = CardDesigns.getById(id)!;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 360,
+                height: 227,
+                child: CardBackgroundSurface(
+                  design: design,
+                  fallbackPrimaryColor: design.primaryColor,
+                  fallbackSecondaryColor: design.secondaryColor,
+                  borderRadius: BorderRadius.zero,
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: BankLogo(
+                      bank: Banks.getById('axis'),
+                      useSmall: false,
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         ),
-      ),
-    );
-
-    return tester.widget<SvgPicture>(find.byType(SvgPicture));
-  }
-
-  Color mappedColor(SvgPicture logo, Color source) {
-    final loader = logo.bytesLoader as SvgAssetLoader;
-    return loader.colorMapper!.substitute(null, 'path', 'fill', source);
-  }
-
-  testWidgets(
-    'ICICI card wordmark is transparent with white text on dark cards',
-    (tester) async {
-      final logo = await pumpIciciLogo(
-        tester,
-        const Color(0xFFF5F5F5),
-        Colors.white,
       );
 
+      final logo = tester.widget<SvgPicture>(find.byType(SvgPicture).last);
+      final loader = logo.bytesLoader as SvgAssetLoader;
+      expect(loader.assetName, 'assets/banks-logo-large/axis.svg');
+      expect(loader.colorMapper, usesWhite ? isNotNull : isNull);
       expect(logo.colorFilter, isNull);
-      expect(mappedColor(logo, const Color(0xFF004A7F)), Colors.white);
-      expect(
-        mappedColor(logo, const Color(0xFFAE282E)),
-        const Color(0xFFAE282E),
-      );
-      expect(
-        find.descendant(
-          of: find.byType(BankLogo),
-          matching: find.byType(Container),
-        ),
-        findsNothing,
-      );
-      expect(tester.getSize(find.byType(BankLogo)).aspectRatio, greaterThan(4));
-    },
-  );
-
-  testWidgets('ICICI card wordmark uses black text on light cards', (
-    tester,
-  ) async {
-    final logo = await pumpIciciLogo(
-      tester,
-      const Color(0xFF8B1E23),
-      Colors.black,
-    );
-
-    expect(mappedColor(logo, const Color(0xFF004A7F)), Colors.black);
+      expect(find.byType(CardLogoOutline), findsNothing);
+    }
   });
 
   testWidgets('American Express issuer uses the full wordmark on dark cards', (
@@ -142,16 +114,15 @@ void main() {
             size: 30,
             useSmall: false,
             backgroundColor: Colors.black,
-            foregroundColor: Colors.white,
           ),
         ),
       ),
     );
 
-    final logo = tester.widget<SvgPicture>(find.byType(SvgPicture));
+    final logo = tester.widget<SvgPicture>(find.byType(SvgPicture).last);
     final loader = logo.bytesLoader as SvgAssetLoader;
     expect(loader.assetName, 'assets/networks/amex.svg');
-    expect(logo.colorFilter, isNotNull);
+    expect(logo.colorFilter, isNull);
   });
 
   testWidgets('AMEX preview puts full issuer and compact network logos', (
@@ -185,13 +156,12 @@ void main() {
         .toList();
     final assetNames = logos
         .map((logo) => (logo.bytesLoader as SvgAssetLoader).assetName)
-        .toList();
+        .toSet();
 
-    expect(assetNames, [
+    expect(assetNames, {
       'assets/networks/amex.svg',
       'assets/networks/amex-small.svg',
-    ]);
-    expect(logos.first.colorFilter, isNotNull);
-    expect(logos.last.colorFilter, isNull);
+    });
+    expect(logos.every((logo) => logo.colorFilter == null), isTrue);
   });
 }

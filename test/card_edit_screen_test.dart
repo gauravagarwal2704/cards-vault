@@ -70,6 +70,41 @@ void main() {
         tester.widget<WalletCardFace>(find.byType(WalletCardFace)).cardNumber,
         '4160 2108 1741 1111',
       );
+      final inputNetwork = find.byKey(const ValueKey('card-number-network'));
+      await tester.ensureVisible(inputNetwork);
+      await tester.tap(inputNetwork);
+      await tester.pumpAndSettle();
+      expect(find.text('Card network'), findsOneWidget);
+      expect(find.text('Google Pay'), findsNothing);
+      expect(find.widgetWithText(ListTile, 'Visa'), findsWidgets);
+      final ruPay = find.widgetWithText(ListTile, 'RuPay');
+      await tester.scrollUntilVisible(
+        ruPay,
+        110,
+        scrollable: find
+            .descendant(
+              of: find.byType(BottomSheet),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.tap(ruPay);
+      await tester.pumpAndSettle();
+
+      final preview = find.byType(WalletCardFace);
+      expect(tester.widget<WalletCardFace>(preview).network, CardNetwork.rupay);
+      final logo = find.descendant(
+        of: preview,
+        matching: find.byType(CardNetworkLogo),
+      );
+      expect(tester.widget<CardNetworkLogo>(logo).maxWidth, 67);
+
+      await tester.tap(find.byKey(const ValueKey('preview-card-network')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile, 'Automatic'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<WalletCardFace>(preview).network, CardNetwork.visa);
+
       expect(tester.takeException(), isNull);
     },
   );

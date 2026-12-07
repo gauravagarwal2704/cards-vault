@@ -118,23 +118,9 @@ class CardViewProvider extends ChangeNotifier {
         );
       }
 
-      final savedOptions = prefs.getStringList(_carouselOptionsKey);
-      if (!_carouselOptionsChanged &&
-          savedOptions != null &&
-          savedOptions.length == 3) {
-        _carouselOptions = (
-          swipe: CarouselSwipe.values.firstWhere(
-            (value) => value.name == savedOptions[0],
-            orElse: () => defaultCarouselOptions.swipe,
-          ),
-          spacing: CarouselSpacing.values.firstWhere(
-            (value) => value.name == savedOptions[1],
-            orElse: () => defaultCarouselOptions.spacing,
-          ),
-          size: CarouselSize.values.firstWhere(
-            (value) => value.name == savedOptions[2],
-            orElse: () => defaultCarouselOptions.size,
-          ),
+      if (!_carouselOptionsChanged) {
+        _carouselOptions = CarouselOptions.fromPreferences(
+          prefs.getStringList(_carouselOptionsKey),
         );
       }
       notifyListeners();
@@ -197,20 +183,23 @@ class CardViewProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> setCarouselOptions(CarouselOptions options) async {
-    if (_carouselOptions == options) return;
-    _carouselOptionsChanged = true;
-    _carouselOptions = options;
-    notifyListeners();
+  Future<void> setCarouselOptions(
+    CarouselOptions options, {
+    bool persist = true,
+  }) async {
+    if (_carouselOptions != options) {
+      _carouselOptionsChanged = true;
+      _carouselOptions = options;
+      notifyListeners();
+    }
 
+    if (!persist) return;
     try {
       final prefs = await SharedPreferences.getInstance();
-      final current = _carouselOptions;
-      await prefs.setStringList(_carouselOptionsKey, [
-        current.swipe.name,
-        current.spacing.name,
-        current.size.name,
-      ]);
+      await prefs.setStringList(
+        _carouselOptionsKey,
+        _carouselOptions.toPreferences(),
+      );
     } catch (e, stackTrace) {
       AppLogService.instance.recordFailure(
         'Save carousel preferences',

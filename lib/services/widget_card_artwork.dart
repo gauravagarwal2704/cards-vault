@@ -16,6 +16,7 @@ import '../utils/card_contrast.dart';
 import '../utils/card_network_utils.dart';
 import '../widgets/card_background_surface.dart';
 import '../widgets/card_network_logo.dart';
+import '../widgets/card_logo_contrast.dart';
 import 'storage_path_guard.dart';
 
 /// Renders the actual shared background, never a wallet card containing fields.
@@ -90,10 +91,18 @@ class WidgetCardArtwork {
         _encodeBackground,
         rgba.buffer.asUint8List(rgba.offsetInBytes, rgba.lengthInBytes),
       );
-      final logo = await _logo(card, foreground);
+      final logo = await _logo(
+        card,
+        _logoSwatches(rgba, CardLogoBackground.networkRegion),
+      );
       Uint8List? bankLogo;
       try {
-        if (bank != null) bankLogo = await _bankLogo(bank, foreground);
+        if (bank != null) {
+          bankLogo = await _bankLogo(
+            bank,
+            _logoSwatches(rgba, CardLogoBackground.issuerRegion),
+          );
+        }
       } catch (_) {
         // An unreadable logo falls back to the catalog bank name.
       }
@@ -182,11 +191,18 @@ class WidgetCardArtwork {
     }
   }
 
-  static Future<Uint8List?> _logo(CardData card, Color foreground) async {
+  static Future<Uint8List?> _logo(
+    CardData card,
+    List<Color> backgrounds,
+  ) async {
     final network = CardNetworkUtils.networkFromCardType(card.cardType);
     final path = CardNetworkLogo.assetPath(network);
     if (path == null) return null;
-    final picture = await vg.loadPicture(SvgAssetLoader(path), null);
+    final (:mapper, :outline) = CardLogoContrast.treatment(path, backgrounds);
+    final picture = await vg.loadPicture(
+      SvgAssetLoader(path, colorMapper: mapper),
+      null,
+    );
     try {
       final recorder = ui.PictureRecorder();
       final canvas = Canvas(recorder);
@@ -200,28 +216,18 @@ class WidgetCardArtwork {
         fit.destination,
         const Rect.fromLTWH(0, 0, 192, 192),
       );
-      canvas.saveLayer(
-        null,
-        Paint()
-          ..colorFilter =
-              foreground == CardContrast.ivory &&
-                  !['mastercard', 'amex', 'gpay'].contains(network.name)
-              ? const ColorFilter.mode(Colors.white, BlendMode.srcIn)
-              : null,
-      );
       canvas.translate(rect.left, rect.top);
       canvas.scale(
         rect.width / picture.size.width,
         rect.height / picture.size.height,
       );
       canvas.drawPicture(picture.picture);
-      canvas.restore();
       final result = recorder.endRecording();
       final image = await result.toImage(side, side);
       result.dispose();
       try {
         final rgba = (await image.toByteData(
-          format: ui.ImageByteFormat.rawRgba,
+          format: ui.ImageByteFormat.rawStraightRgba,
         ))!;
         final decoded = img.Image.fromBytes(
           width: side,
@@ -241,7 +247,7 @@ class WidgetCardArtwork {
                 height: (trimmed.width * .625).round().clamp(1, trimmed.height),
               )
             : trimmed;
-        return Uint8List.fromList(img.encodePng(mark));
+        return _encodeLogo(mark, outline);
       } finally {
         image.dispose();
       }
@@ -250,16 +256,20 @@ class WidgetCardArtwork {
     }
   }
 
-  static Future<Uint8List?> _bankLogo(BankInfo bank, Color foreground) async {
+  static Future<Uint8List?> _bankLogo(
+    BankInfo bank,
+    List<Color> backgrounds,
+  ) async {
     final large = bank.logoPathLarge;
     final path = large != null && !large.endsWith('/dummy.svg')
         ? large
         : bank.logoPathSmall;
     if (path == null || path.endsWith('/dummy.svg')) return null;
     final raster = path.endsWith('.webp');
+    final (:mapper, :outline) = CardLogoContrast.treatment(path, backgrounds);
     final picture = raster
         ? null
-        : await vg.loadPicture(SvgAssetLoader(path), null);
+        : await vg.loadPicture(SvgAssetLoader(path, colorMapper: mapper), null);
     final bitmap = raster ? await _loadBankBitmap(path) : null;
     try {
       const width = 220;
@@ -267,43 +277,11 @@ class WidgetCardArtwork {
       final sourceSize =
           picture?.size ??
           Size(bitmap!.width.toDouble(), bitmap.height.toDouble());
-      final isWide = sourceSize.aspectRatio > 1.8;
-      final plate = (raster || isWide) && bank.id != 'federal';
-      final bounds = Rect.fromLTWH(
-        plate ? 8 : 0,
-        plate ? 8 : 0,
-        plate ? 204 : 220,
-        plate ? 40 : 56,
-      );
+      const bounds = Rect.fromLTWH(4, 4, width - 8, height - 8);
       final fit = applyBoxFit(BoxFit.contain, sourceSize, bounds.size);
       final target = Alignment.center.inscribe(fit.destination, bounds);
       final recorder = ui.PictureRecorder();
       final canvas = Canvas(recorder);
-      if (plate) {
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromLTWH(
-              target.left - 7,
-              target.top - 5,
-              target.width + 14,
-              target.height + 10,
-            ),
-            const Radius.circular(5),
-          ),
-          Paint()..color = Colors.white,
-        );
-      }
-      canvas.saveLayer(
-        null,
-        Paint()
-          ..colorFilter =
-              !plate &&
-                  bank.id != 'federal' &&
-                  bank.id != 'amex' &&
-                  foreground.computeLuminance() > .5
-              ? const ColorFilter.mode(Colors.white, BlendMode.srcIn)
-              : null,
-      );
       if (bitmap != null) {
         canvas.drawImageRect(
           bitmap,
@@ -319,13 +297,12 @@ class WidgetCardArtwork {
         );
         canvas.drawPicture(picture!.picture);
       }
-      canvas.restore();
       final drawing = recorder.endRecording();
       final image = await drawing.toImage(width, height);
       drawing.dispose();
       try {
         final rgba = (await image.toByteData(
-          format: ui.ImageByteFormat.rawRgba,
+          format: ui.ImageByteFormat.rawStraightRgba,
         ))!;
         final decoded = img.Image.fromBytes(
           width: width,
@@ -334,8 +311,9 @@ class WidgetCardArtwork {
           bytesOffset: rgba.offsetInBytes,
           numChannels: 4,
         );
-        return Uint8List.fromList(
-          img.encodePng(img.trim(decoded, mode: img.TrimMode.transparent)),
+        return _encodeLogo(
+          img.trim(decoded, mode: img.TrimMode.transparent),
+          outline,
         );
       } finally {
         image.dispose();
@@ -344,6 +322,56 @@ class WidgetCardArtwork {
       picture?.picture.dispose();
       bitmap?.dispose();
     }
+  }
+
+  static Uint8List _encodeLogo(img.Image logo, Color? outline) {
+    if (outline == null) return Uint8List.fromList(img.encodePng(logo));
+
+    // The widget scales this PNG down. Give the same thin visible stroke
+    // enough pixels to survive that resize.
+    const radius = 2;
+    final outlined = img.Image(
+      width: logo.width + radius * 2,
+      height: logo.height + radius * 2,
+      numChannels: 4,
+    );
+    final argb = outline.toARGB32();
+    for (final pixel in outlined) {
+      var alpha = 0;
+      for (var dy = -radius; dy <= radius; dy++) {
+        for (var dx = -radius; dx <= radius; dx++) {
+          if (dx * dx + dy * dy > radius * radius) continue;
+          final coverage = logo
+              .getPixelSafe(pixel.x - radius + dx, pixel.y - radius + dy)
+              .a
+              .toInt();
+          if (coverage > alpha) alpha = coverage;
+        }
+      }
+      if (alpha > 0) {
+        pixel.setRgba((argb >> 16) & 255, (argb >> 8) & 255, argb & 255, alpha);
+      }
+    }
+    img.compositeImage(outlined, logo, dstX: radius, dstY: radius);
+    return Uint8List.fromList(img.encodePng(outlined));
+  }
+
+  static List<Color> _logoSwatches(ByteData rgba, Rect region) {
+    final colors = <Color>{};
+    for (final x in [region.left, region.center.dx, region.right]) {
+      for (final y in [region.top, region.center.dy, region.bottom]) {
+        final offset = ((y * height).round() * width + (x * width).round()) * 4;
+        colors.add(
+          Color.fromARGB(
+            255,
+            rgba.getUint8(offset),
+            rgba.getUint8(offset + 1),
+            rgba.getUint8(offset + 2),
+          ),
+        );
+      }
+    }
+    return colors.toList(growable: false);
   }
 
   static Future<ui.Image> _loadBankBitmap(String path) async {

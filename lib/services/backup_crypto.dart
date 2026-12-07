@@ -610,6 +610,7 @@ Map<String, dynamic> _toPlaintextCard(
     'upiId': _decryptField(card['encryptedUpiId'] as String?, masterKey),
     'lastFourDigits': card['lastFourDigits'],
     'cardType': card['cardType'],
+    if (card['hasManualNetwork'] == true) 'hasManualNetwork': true,
     'id': card['id'],
     'savedDate': card['savedDate'],
     'readMethod': card['readMethod'],

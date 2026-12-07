@@ -60,6 +60,8 @@ class CameraView : ConstraintLayout {
 
     private var viewFinderType: ViewFinderType = ViewFinderType.CreditCard
     private var portraitCardFrame = false
+    private var portraitTopInset = 0
+    private var portraitBottomInset = 0
 
     /**
      * Constructor when created programmatically. Leaving [borderDrawable] and
@@ -192,6 +194,15 @@ class CameraView : ConstraintLayout {
         if (isLaidOut) setupUiConstraints()
     }
 
+    /** Reserves space for the scanner's instructions and buttons. */
+    fun setPortraitFrameInsets(top: Int, bottom: Int) {
+        if (top == portraitTopInset && bottom == portraitBottomInset) return
+
+        portraitTopInset = top
+        portraitBottomInset = bottom
+        if (portraitCardFrame && isLaidOut) setupUiConstraints()
+    }
+
     private fun setupBorder() {
         if (borderDrawable != NO_BORDER) {
             // TODO(ccen) when border is set, need to also set the background of viewFinderWindow
@@ -235,8 +246,10 @@ class CameraView : ConstraintLayout {
                 if (portraitCardFrame) PORTRAIT_CARD_ASPECT_RATIO else viewFinderType.aspectRatio
             listOf(viewFinderWindowView, viewFinderBorderView).forEach { view ->
                 view.layoutParams = LayoutParams(0, 0).apply {
-                    topMargin = verticalMargin
-                    bottomMargin = verticalMargin
+                    topMargin = if (portraitCardFrame) maxOf(verticalMargin, portraitTopInset)
+                        else verticalMargin
+                    bottomMargin = if (portraitCardFrame) maxOf(verticalMargin, portraitBottomInset)
+                        else verticalMargin
                     marginStart = viewFinderMargin
                     marginEnd = viewFinderMargin
                 }

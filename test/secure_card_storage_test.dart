@@ -10,6 +10,7 @@ import 'package:cards_wallet/services/card_attachment_storage.dart';
 import 'package:cards_wallet/services/card_background_storage.dart';
 import 'package:cards_wallet/services/encryption_service.dart';
 import 'package:cards_wallet/services/secure_card_storage.dart';
+import 'package:cards_wallet/utils/card_network_utils.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/test/test_flutter_secure_storage_platform.dart';
 // The platform interface is a transitive part of flutter_secure_storage. It is
@@ -246,6 +247,40 @@ void main() {
     );
     expect((await SecureCardStorage().loadCards()).single.id, 'first');
   });
+
+  test(
+    'legacy RuPay detection respects network overrides after restore',
+    () async {
+      FlutterSecureStoragePlatform.instance = _ControlledSecureStoragePlatform(
+        {},
+      );
+      final legacy = await CardData.fromPlaintext(
+        cardNumber: '6521500000000000',
+        expiryDate: '12/30',
+        cardType: 'Discover',
+        id: 'rupay-card',
+      );
+      expect(
+        (await CardNetworkUtils.withResolvedNetwork(legacy)).cardType,
+        'RuPay',
+      );
+
+      final override = legacy.copyWith(hasManualNetwork: true);
+      final bundle = await _writeBundle(
+        root: testRoot,
+        encryptedCards: [override.toJson()],
+        masterKeyBase64: await EncryptionService().getMasterKeyBase64(),
+      );
+      await SecureCardStorage().importBackup(bundle.path, 'correct-password');
+
+      final restored = (await SecureCardStorage().loadCards()).single;
+      expect(restored.hasManualNetwork, isTrue);
+      expect(
+        (await CardNetworkUtils.withResolvedNetwork(restored)).cardType,
+        'Discover',
+      );
+    },
+  );
 
   test(
     'image alignment survives encrypted backup export and restore',

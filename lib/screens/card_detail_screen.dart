@@ -112,44 +112,12 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
 
   Future<void> _loadCardFaceDetails() async {
     final name = await _card.getDecryptedCardholderName();
-    final network = await _resolveNetwork();
+    final resolved = await CardNetworkUtils.withResolvedNetwork(_card);
     if (!mounted) return;
     setState(() {
       _cardholderName = name;
-      _network = network;
+      _network = CardNetworkUtils.networkFromCardType(resolved.cardType);
     });
-  }
-
-  /// Repairs older unknown labels and Discover labels for known RuPay BINs.
-  /// The corrected label is written back for the saved card and list previews.
-  Future<CardNetwork> _resolveNetwork() async {
-    final fromType = CardNetworkUtils.networkFromCardType(_card.cardType);
-    if (fromType != CardNetwork.unknown && fromType != CardNetwork.discover) {
-      return fromType;
-    }
-
-    final number = await _card.getDecryptedCardNumber();
-    final fromNumber = CardNetworkUtils.detectNetwork(number);
-    if (fromNumber == CardNetwork.unknown ||
-        (fromType == CardNetwork.discover && fromNumber != CardNetwork.rupay)) {
-      return fromType;
-    }
-
-    final cardId = _card.id;
-    if (cardId != null) {
-      try {
-        final repaired = await _cardStorage.updateCardById(
-          cardId,
-          (current) => current.copyWith(
-            cardType: CardNetworkUtils.getNetworkName(fromNumber),
-          ),
-        );
-        if (repaired != null) _card = repaired;
-      } catch (_) {
-        // A failed metadata repair must not expose storage paths or card data.
-      }
-    }
-    return fromNumber;
   }
 
   Future<bool> _ensureAuthenticated({

@@ -1,7 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import 'wallet_card.dart';
+import 'card_logo_contrast.dart';
 import '../utils/card_network_utils.dart';
 
 class CardNetworkLogo extends StatelessWidget {
@@ -10,6 +13,7 @@ class CardNetworkLogo extends StatelessWidget {
   final CardNetwork? forceNetwork;
   final Color? backgroundColor;
   final double? maxWidth;
+  final bool showPlaceholder;
 
   const CardNetworkLogo({
     super.key,
@@ -18,6 +22,7 @@ class CardNetworkLogo extends StatelessWidget {
     this.forceNetwork,
     this.backgroundColor,
     this.maxWidth,
+    this.showPlaceholder = false,
   });
 
   @override
@@ -26,81 +31,54 @@ class CardNetworkLogo extends StatelessWidget {
     final logoPath = assetPath(network);
 
     if (logoPath == null) {
+      if (showPlaceholder) {
+        return Icon(
+          Icons.credit_card_outlined,
+          size: height.clamp(20, 28).toDouble(),
+          color: backgroundColor == null
+              ? null
+              : ThemeData.estimateBrightnessForColor(backgroundColor!) ==
+                    Brightness.dark
+              ? Colors.white
+              : Colors.black87,
+        );
+      }
       return SizedBox(height: height, width: height * 1.5);
     }
 
-    final isDarkBackground =
-        backgroundColor != null && backgroundColor!.computeLuminance() < 0.5;
-
-    final isLightBackground =
-        backgroundColor != null && backgroundColor!.computeLuminance() >= 0.5;
-
-    final shouldApplyWhiteFilter =
-        isDarkBackground && _shouldUseWhiteOnDark(network);
-    final shouldApplyDarkFilter =
-        isLightBackground && _shouldUseDarkOnLight(network);
-
-    // Landscape assets (RuPay) blow past the caller's layout when sized by
-    // height alone, so trade height away to respect the width budget.
-    final widthCap = maxWidth ?? height * 1.6;
     final aspectRatio = _assetAspectRatio(network);
-    final renderHeight = height * aspectRatio > widthCap
-        ? widthCap / aspectRatio
-        : height;
-
-    return SvgPicture.asset(
-      logoPath,
-      height: renderHeight,
-      fit: BoxFit.contain,
-      colorFilter: shouldApplyWhiteFilter
-          ? const ColorFilter.mode(Colors.white, BlendMode.srcIn)
-          : shouldApplyDarkFilter
-          ? ColorFilter.mode(Colors.grey.shade800, BlendMode.srcIn)
-          : null,
+    // Keep the usual visual width of square-source marks. RuPay already used
+    // a wide canvas and has its own width budget.
+    final nominalWidth = network == CardNetwork.rupay ? height * 1.6 : height;
+    final renderWidth = math.min(
+      height * aspectRatio,
+      math.min(maxWidth ?? nominalWidth, nominalWidth),
     );
+    final surface = CardLogoBackground.of(context)?.network ?? const <Color>[];
+    final (:mapper, :outline) = CardLogoContrast.treatment(logoPath, surface);
+    final artwork = SvgPicture.asset(
+      logoPath,
+      colorMapper: mapper,
+      width: renderWidth,
+      height: renderWidth / aspectRatio,
+      fit: BoxFit.contain,
+    );
+    return outline == null
+        ? artwork
+        : CardLogoOutline(color: outline, child: artwork);
   }
 
-  /// Width over height of the asset's viewBox. Every logo is square except
-  /// RuPay's, which is a wide wordmark.
-  double _assetAspectRatio(CardNetwork network) {
-    return network == CardNetwork.rupay ? 512 / 138 : 1.0;
-  }
-
-  bool _shouldUseWhiteOnDark(CardNetwork network) {
-    switch (network) {
-      case CardNetwork.visa:
-      case CardNetwork.discover:
-      case CardNetwork.jcb:
-      case CardNetwork.rupay:
-      case CardNetwork.maestro:
-      case CardNetwork.unionPay:
-      case CardNetwork.dinersClub:
-        return true;
-      case CardNetwork.amex:
-      case CardNetwork.mastercard:
-      case CardNetwork.gpay:
-      case CardNetwork.unknown:
-        return false;
-    }
-  }
-
-  bool _shouldUseDarkOnLight(CardNetwork network) {
-    switch (network) {
-      case CardNetwork.visa:
-      case CardNetwork.amex:
-      case CardNetwork.discover:
-      case CardNetwork.jcb:
-      case CardNetwork.rupay:
-      case CardNetwork.maestro:
-      case CardNetwork.unionPay:
-      case CardNetwork.dinersClub:
-        return false;
-      case CardNetwork.mastercard:
-      case CardNetwork.gpay:
-      case CardNetwork.unknown:
-        return false;
-    }
-  }
+  /// Width over height of the tightly cropped artwork viewBox.
+  double _assetAspectRatio(CardNetwork network) => switch (network) {
+    CardNetwork.visa => 512 / 168,
+    CardNetwork.mastercard || CardNetwork.maestro => 512 / 401,
+    CardNetwork.discover => 512 / 84,
+    CardNetwork.jcb => 512 / 397,
+    CardNetwork.dinersClub => 512 / 358,
+    CardNetwork.unionPay => 512 / 332,
+    CardNetwork.rupay => 512 / 138,
+    _ => 1,
+  };
 
   static String? assetPath(CardNetwork network) {
     switch (network) {

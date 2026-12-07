@@ -15,7 +15,11 @@ import 'package:cards_wallet/providers/app_icon_provider.dart';
 import 'package:cards_wallet/screens/saved_cards_screen.dart';
 import 'package:cards_wallet/screens/developer_options_screen.dart';
 import 'package:cards_wallet/screens/feedback_support_screen.dart';
+import 'package:cards_wallet/widgets/app_icon_artwork.dart';
+import 'package:cards_wallet/widgets/card_network_logo.dart';
+import 'package:cards_wallet/widgets/wallet_card.dart';
 import 'package:cards_wallet/widgets/card_tiles_grid.dart';
+import 'package:cards_wallet/widgets/carousel_settings_sheet.dart';
 import 'package:cards_wallet/widgets/infinite_card_deck.dart';
 import 'package:cards_wallet/widgets/stacked_card_grid.dart';
 import 'package:flutter/material.dart';
@@ -25,6 +29,28 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<List<CardData>> _loadNoCards() async => [];
+
+Widget _carouselSettingsHost() => ChangeNotifierProvider(
+  create: (_) => CardViewProvider(),
+  child: MaterialApp(
+    home: Builder(
+      builder: (context) => Scaffold(
+        body: TextButton(
+          onPressed: () {
+            final provider = context.read<CardViewProvider>();
+            showModalBottomSheet<void>(
+              context: context,
+              isScrollControlled: true,
+              enableDrag: false,
+              builder: (_) => CarouselSettingsSheet(provider: provider),
+            );
+          },
+          child: const Text('Open carousel settings'),
+        ),
+      ),
+    ),
+  ),
+);
 
 Future<List<CardGroup>> _loadNoGroups() async => [];
 
@@ -96,6 +122,20 @@ class _PendingNameCard extends CardData {
 
   @override
   Future<String?> getDecryptedCardholderName() => name;
+}
+
+class _LegacyRuPayCard extends CardData {
+  _LegacyRuPayCard()
+    : super(
+        encryptedCardNumber: 'encrypted',
+        encryptedExpiryDate: '',
+        lastFourDigits: '0000',
+        cardType: 'Discover',
+        id: 'legacy-rupay',
+      );
+
+  @override
+  Future<String> getDecryptedCardNumber() async => '6521500000000000';
 }
 
 Widget _home({
@@ -336,51 +376,189 @@ void main() {
     expect(find.byType(CardTilesGrid), findsOneWidget);
   });
 
-  testWidgets('carousel choices update the deck and persist until reset', (
+  testWidgets('carousel choices update the preview and persist until reset', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({'profile_display_name': 'Avery'});
 
-    Future<void> openHome() async {
-      await tester.pumpWidget(_home(cardLoader: _loadTestCards));
-      await tester.pump(const Duration(milliseconds: 700));
+    Future<void> openSettings() async {
+      await tester.pumpWidget(_carouselSettingsHost());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Open carousel settings'));
+      await tester.pumpAndSettle();
     }
 
-    CarouselOptions options() =>
-        tester.widget<InfiniteCardDeck>(find.byType(InfiniteCardDeck)).options;
+    CarouselOptions options() => tester
+        .widget<InfiniteCardDeck>(
+          find.byKey(const ValueKey('carousel-preview')),
+        )
+        .options;
 
     Future<void> choose<T>(String label) async {
-      await tester.tap(find.byType(DropdownButtonFormField<T>));
+      final dropdown = find.byType(DropdownButtonFormField<T>);
+      await tester.ensureVisible(dropdown);
+      await tester.tap(dropdown);
       await tester.pumpAndSettle();
       await tester.tap(find.text(label).last);
       await tester.pumpAndSettle();
     }
 
-    await openHome();
+    await openSettings();
     expect(options(), defaultCarouselOptions);
-    await tester.tap(find.byTooltip('Customize carousel'));
+    Future<void> setSlider(String name, double value) async {
+      final finder = find.byKey(ValueKey('carousel-$name'));
+      await tester.ensureVisible(finder);
+      final slider = tester.widget<Slider>(finder);
+      slider.onChanged!(value);
+      slider.onChangeEnd!(value);
+      await tester.pumpAndSettle();
+    }
+
+    await choose<CarouselLayout>('Fan deck');
+    await tester.ensureVisible(find.text('Horizontal'));
+    await tester.tap(find.text('Horizontal'));
     await tester.pumpAndSettle();
-    await choose<CarouselSwipe>('Gliding');
-    await choose<CarouselSpacing>('Wide');
-    await choose<CarouselSize>('Large');
-    const customized = (
-      swipe: CarouselSwipe.gliding,
-      spacing: CarouselSpacing.wide,
-      size: CarouselSize.large,
+    await setSlider('momentum', .8);
+    await setSlider('spacing', .75);
+    await setSlider('size', .95);
+    await tester.ensureVisible(
+      find.byType(DropdownButtonFormField<CarouselEffect>),
+    );
+    await choose<CarouselEffect>('Spring');
+    for (final label in ['Reduced motion', 'Haptic feedback']) {
+      final toggle = find.widgetWithText(SwitchListTile, label);
+      await tester.ensureVisible(toggle);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+    }
+    const customized = CarouselOptions(
+      momentum: .8,
+      spacing: .75,
+      size: .95,
+      direction: Axis.horizontal,
+      layout: CarouselLayout.fan,
+      effect: CarouselEffect.spring,
+      reduceMotion: true,
+      haptics: false,
     );
     expect(options(), customized);
 
     Navigator.of(tester.element(find.text('Reset defaults'))).pop();
     await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox.shrink());
-    await openHome();
+    await openSettings();
     expect(options(), customized);
 
-    await tester.tap(find.byTooltip('Customize carousel'));
-    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Reset defaults'));
     await tester.tap(find.text('Reset defaults'));
     await tester.pumpAndSettle();
     expect(options(), defaultCarouselOptions);
+  });
+
+  testWidgets('carousel preview swipes both ways and resizes live', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'profile_display_name': 'Avery'});
+    await tester.pumpWidget(_carouselSettingsHost());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open carousel settings'));
+    await tester.pumpAndSettle();
+
+    final preview = find.byKey(const ValueKey('carousel-preview'));
+    Finder sample(int index) => find.descendant(
+      of: preview,
+      matching: find.byKey(ValueKey('deck-card-$index')),
+    );
+    expect(
+      find.descendant(of: preview, matching: find.text('3 / 5')),
+      findsOneWidget,
+    );
+    expect(
+      tester.getCenter(sample(1)).dy,
+      lessThan(tester.getCenter(sample(2)).dy),
+    );
+
+    await tester.timedDragFrom(
+      tester.getCenter(sample(2)),
+      const Offset(0, -58),
+      const Duration(milliseconds: 700),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: preview, matching: find.text('4 / 5')),
+      findsOneWidget,
+    );
+
+    await tester.ensureVisible(find.text('Horizontal'));
+    await tester.tap(find.text('Horizontal'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getCenter(sample(3)).dx,
+      lessThan(tester.getCenter(sample(4)).dx),
+    );
+    await tester.timedDragFrom(
+      tester.getCenter(sample(3)),
+      const Offset(58, 0),
+      const Duration(milliseconds: 700),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: preview, matching: find.text('3 / 5')),
+      findsOneWidget,
+    );
+
+    final initialWidth = tester.getSize(sample(2)).width;
+    final size = find.byKey(const ValueKey('carousel-size'));
+    await tester.ensureVisible(size);
+    expect(preview.hitTestable(), findsOneWidget);
+    tester.widget<Slider>(size).onChanged!(1);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(sample(2)).width, greaterThan(initialWidth));
+  });
+
+  testWidgets('legacy carousel presets keep their geometry and swipe feel', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'profile_display_name': 'Avery',
+      'card_carousel_options': ['gliding', 'close', 'large'],
+    });
+    await tester.pumpWidget(_home(cardLoader: _loadTestCards));
+    await tester.pumpAndSettle();
+    final options = tester
+        .element(find.byType(SavedCardsScreen))
+        .read<CardViewProvider>()
+        .carouselOptions;
+    expect(options, const CarouselOptions(momentum: 1, spacing: 0, size: 1));
+    expect(options.peekFraction, .14);
+    expect(options.widthFraction, .94);
+  });
+
+  testWidgets('Home hides carousel settings and uses the default deck', (
+    tester,
+  ) async {
+    const customized = CarouselOptions(
+      direction: Axis.horizontal,
+      layout: CarouselLayout.fan,
+      effect: CarouselEffect.spring,
+      size: 0,
+    );
+    const preferencesKey = 'card_carousel_options';
+    final savedChoices = customized.toPreferences();
+    SharedPreferences.setMockInitialValues({
+      'profile_display_name': 'Avery',
+      preferencesKey: savedChoices,
+    });
+    await tester.pumpWidget(_home(cardLoader: _loadTestCards));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Customize carousel'), findsNothing);
+    final deck = tester.widget<InfiniteCardDeck>(find.byType(InfiniteCardDeck));
+    expect(deck.options, defaultCarouselOptions);
+    expect(deck.options.direction, Axis.vertical);
+    expect(deck.options.layout, CarouselLayout.stacked);
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getStringList(preferencesKey), savedChoices);
   });
 
   testWidgets('legacy grid preference migrates to ungrouped stacks', (
@@ -456,6 +634,7 @@ void main() {
       const EdgeInsets.all(3),
     );
 
+    await tester.ensureVisible(find.text('John Doe'));
     await tester.tap(find.text('John Doe'));
     await tester.tap(find.text('Apply filters'));
     await tester.pumpAndSettle();
@@ -514,6 +693,68 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('home shows the selected app icon and the legacy RuPay logo', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'profile_display_name': 'Avery'});
+    await tester.pumpWidget(
+      _home(cardLoader: () async => [_LegacyRuPayCard()]),
+    );
+    await tester.pumpAndSettle();
+
+    final icon = tester.widget<AppIconArtwork>(find.byType(AppIconArtwork));
+    expect(icon.option, AppIconCatalog.burgundy);
+    expect(tester.getSize(find.byType(AppIconArtwork)), const Size.square(40));
+    final carouselLogo = find.descendant(
+      of: find.byType(InfiniteCardDeck),
+      matching: find.byType(CardNetworkLogo),
+    );
+    expect(
+      tester.widget<CardNetworkLogo>(carouselLogo).forceNetwork,
+      CardNetwork.rupay,
+    );
+  });
+
+  testWidgets('home filters legacy cards by the displayed network', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'profile_display_name': 'Avery',
+      'card_view_mode': 'grid',
+    });
+    await tester.pumpWidget(
+      _home(
+        cardLoader: () async => [_testCard('visa', '1111'), _LegacyRuPayCard()],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Filter cards'));
+    await tester.pumpAndSettle();
+    final ruPayChip = find.widgetWithText(FilterChip, 'RuPay');
+    final logo = find.descendant(
+      of: ruPayChip,
+      matching: find.byType(CardNetworkLogo),
+    );
+    expect(
+      tester.widget<CardNetworkLogo>(logo).forceNetwork,
+      CardNetwork.rupay,
+    );
+    await tester.tap(ruPayChip);
+    await tester.pumpAndSettle();
+    expect(logo, findsOneWidget);
+    await tester.tap(find.text('Apply filters'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('•••• 0000'), findsOneWidget);
+    expect(find.text('•••• 1111'), findsNothing);
+    await tester.tap(find.byTooltip('Filter cards'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Clear all'));
+    await tester.tap(find.text('Apply filters'));
+    await tester.pumpAndSettle();
+    expect(find.text('•••• 1111'), findsOneWidget);
+  });
 
   testWidgets('an unreadable cardholder name does not block saved cards', (
     tester,

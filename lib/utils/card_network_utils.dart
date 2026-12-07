@@ -1,3 +1,4 @@
+import '../models/card_data.dart';
 import '../widgets/wallet_card.dart';
 
 class CardNetworkUtils {
@@ -139,6 +140,27 @@ class CardNetworkUtils {
       default:
         return CardNetwork.unknown;
     }
+  }
+
+  /// Resolve legacy metadata before showing card faces, while respecting overrides.
+  static Future<CardData> withResolvedNetwork(CardData card) async {
+    if (card.hasManualNetwork) return card;
+    final stored = networkFromCardType(card.cardType);
+    if (stored != CardNetwork.unknown && stored != CardNetwork.discover) {
+      return card;
+    }
+
+    final CardNetwork detected;
+    try {
+      detected = detectNetwork(await card.getDecryptedCardNumber());
+    } catch (_) {
+      return card;
+    }
+    if (detected == CardNetwork.unknown ||
+        (stored == CardNetwork.discover && detected != CardNetwork.rupay)) {
+      return card;
+    }
+    return card.copyWith(cardType: getNetworkName(detected));
   }
 
   /// Canonical label to persist on [CardData.cardType] for a card number.

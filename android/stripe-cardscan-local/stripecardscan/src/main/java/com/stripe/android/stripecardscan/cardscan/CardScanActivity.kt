@@ -54,6 +54,7 @@ import java.io.FileOutputStream
 import kotlin.math.max
 import kotlin.math.roundToInt
 
+const val CARD_SCAN_ALLOW_SCREENSHOTS = "cards_wallet.cardscan.allow_screenshots"
 const val CARD_SCAN_RESULT_PAN = "cards_wallet.cardscan.pan"
 const val CARD_SCAN_RESULT_IMAGE_PATH = "cards_wallet.cardscan.image_path"
 const val CARD_SCAN_RESULT_REASON = "cards_wallet.cardscan.reason"
@@ -197,10 +198,14 @@ internal class CardScanActivity : ScanActivity(), SimpleScanStateful<CardScanSta
         }
     }
 
+    override val shouldBlockScreenshots: Boolean
+        get() = !intent.getBooleanExtra(CARD_SCAN_ALLOW_SCREENSHOTS, false)
+
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(viewBinding.root)
+        viewFinderBorder.scaleType = ImageView.ScaleType.FIT_XY
 
         onBackPressedDispatcher.addCallback {
             resultListener.userCanceled(CancellationReason.Back)
@@ -219,15 +224,24 @@ internal class CardScanActivity : ScanActivity(), SimpleScanStateful<CardScanSta
         portraitCard = savedInstanceState?.getBoolean(PORTRAIT_CARD_KEY) ?: false
         viewBinding.cameraView.setPortraitCardFrame(portraitCard)
         viewBinding.orientationButton.setOnClickListener {
-            if (isImportingGallery || isGalleryPickerOpen) return@setOnClickListener
+            if (isImportingGallery || isGalleryPickerOpen || scanState?.isFinal == true) {
+                return@setOnClickListener
+            }
 
             scanBounds = null
             portraitCard = !portraitCard
             viewBinding.cameraView.setPortraitCardFrame(portraitCard)
             updateOrientationButton()
+            scanState?.let { displayState(it, it) }
             startSessionTimeout()
         }
         updateOrientationButton()
+        listOf(viewBinding.cameraView, viewBinding.scanHint, viewBinding.orientationButton)
+            .forEach { control ->
+                control.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                    updatePortraitFrameInsets()
+                }
+            }
         viewFinderWindow.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             updateScanBounds()
         }
@@ -271,6 +285,21 @@ internal class CardScanActivity : ScanActivity(), SimpleScanStateful<CardScanSta
         viewBinding.orientationButton.setText(
             if (portraitCard) R.string.stripe_card_scan_use_landscape
             else R.string.stripe_card_scan_use_portrait
+        )
+    }
+
+    private fun updatePortraitFrameInsets() {
+        val camera = viewBinding.cameraView
+        val hint = viewBinding.scanHint
+        val orientation = viewBinding.orientationButton
+        if (!camera.isLaidOut || !hint.isLaidOut || !orientation.isLaidOut) return
+
+        // Leave room for the progress indicator even before a card is found.
+        val progress = viewBinding.scanProgress.layoutParams as ViewGroup.MarginLayoutParams
+        val gap = progress.topMargin
+        camera.setPortraitFrameInsets(
+            top = hint.bottom - camera.top + progress.height + gap * 2,
+            bottom = camera.bottom - orientation.top + gap,
         )
     }
 
@@ -353,8 +382,14 @@ internal class CardScanActivity : ScanActivity(), SimpleScanStateful<CardScanSta
                 viewFinderBackground
                     .setBackgroundColor(getColorByRes(R.color.stripeNotFoundBackground))
                 viewFinderWindow
-                    .setBackgroundResource(R.drawable.stripe_card_background_not_found)
-                viewFinderBorder.startAnimation(R.drawable.stripe_card_border_not_found)
+                    .setBackgroundResource(
+                    if (portraitCard) R.drawable.stripe_card_background_not_found_portrait
+                    else R.drawable.stripe_card_background_not_found
+                )
+                viewFinderBorder.startAnimation(
+                    if (portraitCard) R.drawable.stripe_card_border_not_found_portrait
+                    else R.drawable.stripe_card_border_not_found
+                )
                 viewBinding.instructions.setText(R.string.stripe_card_scan_instructions)
                 viewBinding.instructions.show()
                 viewBinding.scanHint.setText(R.string.stripe_card_scan_tip)
@@ -364,8 +399,14 @@ internal class CardScanActivity : ScanActivity(), SimpleScanStateful<CardScanSta
                 viewFinderBackground
                     .setBackgroundColor(getColorByRes(R.color.stripeFoundBackground))
                 viewFinderWindow
-                    .setBackgroundResource(R.drawable.stripe_card_background_found)
-                viewFinderBorder.startAnimation(R.drawable.stripe_card_border_found)
+                    .setBackgroundResource(
+                    if (portraitCard) R.drawable.stripe_card_background_found_portrait
+                    else R.drawable.stripe_card_background_found
+                )
+                viewFinderBorder.startAnimation(
+                    if (portraitCard) R.drawable.stripe_card_border_found_portrait
+                    else R.drawable.stripe_card_border_found
+                )
                 viewBinding.instructions.setText(R.string.stripe_card_scan_hold_steady)
                 viewBinding.instructions.show()
                 viewBinding.scanHint.setText(R.string.stripe_card_scan_checking)
@@ -378,8 +419,14 @@ internal class CardScanActivity : ScanActivity(), SimpleScanStateful<CardScanSta
                 viewFinderBackground
                     .setBackgroundColor(getColorByRes(R.color.stripeCorrectBackground))
                 viewFinderWindow
-                    .setBackgroundResource(R.drawable.stripe_card_background_correct)
-                viewFinderBorder.startAnimation(R.drawable.stripe_card_border_correct)
+                    .setBackgroundResource(
+                    if (portraitCard) R.drawable.stripe_card_background_correct_portrait
+                    else R.drawable.stripe_card_background_correct
+                )
+                viewFinderBorder.startAnimation(
+                    if (portraitCard) R.drawable.stripe_card_border_correct_portrait
+                    else R.drawable.stripe_card_border_correct
+                )
                 viewBinding.instructions.setText(R.string.stripe_card_scan_complete)
                 viewBinding.instructions.show()
                 viewBinding.scanHint.setText(R.string.stripe_card_scan_finishing)

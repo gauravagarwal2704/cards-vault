@@ -566,6 +566,34 @@ class Banks {
       logoPathSmall: 'assets/banks-logo-small/barclays.svg',
       logoPathLarge: 'assets/banks-logo-large/barclays.svg',
     ),
+    // Meal card issuers
+    BankInfo._officialLogo(
+      id: 'pluxee',
+      name: 'Pluxee',
+      shortName: 'Pluxee',
+      logoAspectRatio: 320 / 61,
+      primaryColor: Color(0xFF211B49),
+      secondaryColor: Color(0xFF342B6E),
+      hasCompactLogo: false,
+    ),
+    BankInfo._officialLogo(
+      id: 'sodexo',
+      name: 'Sodexo Meal Pass',
+      shortName: 'Sodexo',
+      logoAspectRatio: 131 / 42,
+      primaryColor: Color(0xFF211F5D),
+      secondaryColor: Color(0xFF373384),
+      hasCompactLogo: false,
+    ),
+    BankInfo._officialLogo(
+      id: 'edenred',
+      name: 'Edenred Ticket Restaurant',
+      shortName: 'Edenred',
+      logoAspectRatio: 256 / 165,
+      primaryColor: Color(0xFFE3133D),
+      secondaryColor: Color(0xFFA60929),
+      hasCompactLogo: false,
+    ),
     // Other/Generic
     BankInfo(
       id: 'other',

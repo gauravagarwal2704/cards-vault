@@ -137,13 +137,14 @@ internal class SSDOcr private constructor(interpreter: InterpreterWrapper) :
             previewBounds: Rect,
             cardFinder: Rect,
             rotation: Float,
+            bandAlignment: Float? = null,
         ): Input {
             val croppedCard = cropCameraPreviewToViewFinder(
                 cameraPreviewImage,
                 previewBounds,
                 cardFinder,
             )
-            return createInput(croppedCard, rotation)
+            return createInput(croppedCard, rotation, bandAlignment)
         }
 
         /**
@@ -177,12 +178,22 @@ internal class SSDOcr private constructor(interpreter: InterpreterWrapper) :
         }
 
         /**
-         * Fit the complete card into the landscape model input without stretching
-         * the digits. Keep the original crop for downstream expiry and name OCR.
+         * Fit the card into the model without stretching the digits. Upright
+         * portrait cards also get overlapping top and bottom samples, which
+         * increase the size of a horizontal PAN in the model input.
          */
-        private fun fitPortraitInput(card: Bitmap, rotation: Float): Bitmap {
+        private fun fitPortraitInput(
+            card: Bitmap,
+            rotation: Float,
+            bandAlignment: Float?,
+        ): Bitmap {
             val size = Factory.TRAINED_IMAGE_SIZE
             val source = RectF(0f, 0f, card.width.toFloat(), card.height.toFloat())
+            if (bandAlignment != null) {
+                val bandHeight = source.height() * 0.6f
+                source.top = (source.height() - bandHeight) * bandAlignment
+                source.bottom = source.top + bandHeight
+            }
             val rotated = RectF(source)
             val transform = Matrix().apply {
                 setRotate(rotation)
@@ -198,16 +209,23 @@ internal class SSDOcr private constructor(interpreter: InterpreterWrapper) :
             val input = Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
             Canvas(input).apply {
                 drawColor(Color.rgb(128, 128, 128))
+                val destination = RectF(source)
+                transform.mapRect(destination)
+                clipRect(destination)
                 drawBitmap(card, transform, Paint(Paint.FILTER_BITMAP_FLAG))
             }
             return input
         }
 
-        private fun createInput(croppedCard: Bitmap, rotation: Float = 0f): Input {
+        private fun createInput(
+            croppedCard: Bitmap,
+            rotation: Float = 0f,
+            bandAlignment: Float? = null,
+        ): Input {
             var scaledCard: Bitmap? = null
             return try {
                 val scaled = if (croppedCard.width < croppedCard.height) {
-                    fitPortraitInput(croppedCard, rotation)
+                    fitPortraitInput(croppedCard, rotation, bandAlignment)
                 } else {
                     croppedCard.scale(Factory.TRAINED_IMAGE_SIZE)
                 }

@@ -24,6 +24,7 @@ import '../widgets/card_image_alignment_editor.dart';
 import '../widgets/card_background_preview_swiper.dart';
 import '../widgets/card_background_surface.dart';
 import '../widgets/card_network_logo.dart';
+import '../widgets/card_network_picker.dart';
 import '../widgets/group_picker_sheet.dart';
 import '../widgets/wallet_card.dart';
 import '../widgets/sticky_card_editor.dart';
@@ -89,12 +90,16 @@ class _CardEditScreenState extends State<CardEditScreen> {
   double _backgroundImageBlur = 0;
   CardImagePlacement _backgroundImagePlacement = const CardImagePlacement();
   CardOverlayVisibility _overlayVisibility = const CardOverlayVisibility();
-  String? _detectedCardType;
   bool _isLoading = false;
   bool _isInitialized = false;
   bool _didApplyInitialSection = false;
   Set<String> _existingCardholderNames = {};
   CardNetwork _detectedNetwork = CardNetwork.unknown;
+  CardNetwork? _networkOverride;
+  CardNetwork? _existingNetwork;
+
+  CardNetwork get _network =>
+      _networkOverride ?? _existingNetwork ?? _detectedNetwork;
 
   double get _effectiveBackgroundImageBlur =>
       (_backgroundMode == CardBackgroundMode.customImage &&
@@ -156,6 +161,16 @@ class _CardEditScreenState extends State<CardEditScreen> {
       if (mounted) {
         setState(() {
           _detectedNetwork = CardNetworkUtils.detectNetwork(cardNumber);
+          final savedNetwork = CardNetworkUtils.networkFromCardType(
+            card.cardType,
+          );
+          if (card.hasManualNetwork) {
+            _networkOverride = savedNetwork;
+          } else if (savedNetwork != CardNetwork.unknown &&
+              !(savedNetwork == CardNetwork.discover &&
+                  _detectedNetwork == CardNetwork.rupay)) {
+            _existingNetwork = savedNetwork;
+          }
           _cardNumberController.text = _formatCardNumber(cardNumber);
           _expiryController.text = expiry;
           _cardholderController.text = cardholder ?? '';
@@ -192,7 +207,6 @@ class _CardEditScreenState extends State<CardEditScreen> {
               card.customGradientEndColor != null) {
             _backgroundMode = CardBackgroundMode.customGradient;
           }
-          _detectedCardType = card.cardType;
           _isInitialized = true;
         });
       }
@@ -203,12 +217,10 @@ class _CardEditScreenState extends State<CardEditScreen> {
         _cardNumberController.text = _formatCardNumber(cardNum);
         _expiryController.text = widget.ocrResult!.expiryDate ?? '';
         _cardholderController.text = widget.ocrResult!.cardholderName ?? '';
-        _detectedCardType = widget.ocrResult!.cardType;
         _isInitialized = true;
       });
     }
 
-    _cardNumberController.addListener(_updateCardType);
     _scheduleInitialSectionScroll();
   }
 
@@ -246,21 +258,6 @@ class _CardEditScreenState extends State<CardEditScreen> {
     _notesController.dispose();
     super.dispose();
   }
-
-  void _updateCardType() {
-    String cardNumber = _cardNumberController.text.replaceAll(
-      RegExp(r'[\s\-]'),
-      '',
-    );
-    if (cardNumber.isNotEmpty) {
-      setState(() {
-        _detectedCardType = _detectCardType(cardNumber);
-      });
-    }
-  }
-
-  String _detectCardType(String cardNumber) =>
-      CardNetworkUtils.cardTypeFromNumber(cardNumber);
 
   String _formatCardNumber(String text) {
     text = text.replaceAll(RegExp(r'[\s\-]'), '');
@@ -353,7 +350,8 @@ class _CardEditScreenState extends State<CardEditScreen> {
           encryptedIfscCode: encryptedIfscCode,
           encryptedUpiId: encryptedUpiId,
           lastFourDigits: cardNumber.substring(cardNumber.length - 4),
-          cardType: _detectedCardType ?? 'Unknown',
+          cardType: CardNetworkUtils.getNetworkName(_network),
+          hasManualNetwork: _networkOverride != null,
           cardCategory: _cardCategory,
           bankId: _selectedBank?.id,
           cardNickname: nickname,
@@ -420,7 +418,8 @@ class _CardEditScreenState extends State<CardEditScreen> {
           accountNumber: accountNumber,
           ifscCode: ifscCode,
           upiId: upiId,
-          cardType: _detectedCardType ?? 'Unknown',
+          cardType: CardNetworkUtils.getNetworkName(_network),
+          hasManualNetwork: _networkOverride != null,
           id: cardIdForSave,
           savedDate: DateTime.now(),
           readMethod: ReadMethod.camera,
@@ -710,7 +709,8 @@ class _CardEditScreenState extends State<CardEditScreen> {
                 ? _overlayVisibility
                 : const CardOverlayVisibility(),
             bank: _selectedBank,
-            network: _detectedNetwork,
+            network: _network,
+            onNetworkTap: _isLoading ? null : _pickNetwork,
             categoryName: _cardCategory == CardCategory.credit
                 ? 'Credit'
                 : 'Debit',
@@ -764,6 +764,19 @@ class _CardEditScreenState extends State<CardEditScreen> {
     );
   }
 
+  Future<void> _pickNetwork() async {
+    final selected = await showCardNetworkPicker(
+      context,
+      selection: _networkOverride,
+      detected: _detectedNetwork,
+    );
+    if (!mounted || selected == null) return;
+    setState(() {
+      _networkOverride = selected == CardNetwork.unknown ? null : selected;
+      if (_networkOverride == null) _existingNetwork = null;
+    });
+  }
+
   Widget _buildCardNumberField() {
     final themeProvider = context.watch<ThemeProvider>();
 
@@ -772,11 +785,16 @@ class _CardEditScreenState extends State<CardEditScreen> {
       keyboardType: TextInputType.number,
       inputFormatters: [CardNumberFormatter(network: _detectedNetwork)],
       decoration: _inputDecoration('Card Number', Icons.credit_card).copyWith(
-        suffixIcon: Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: CardNetworkLogo(
-            cardNumber: _cardNumberController.text,
-            height: 18,
+        suffixIcon: IconButton(
+          key: const ValueKey('card-number-network'),
+          tooltip: 'Change card network',
+          onPressed: _isLoading ? null : _pickNetwork,
+          icon: CardNetworkLogo(
+            cardNumber: '',
+            forceNetwork: _network,
+            height: 24,
+            backgroundColor: Theme.of(context).colorScheme.surface,
+            showPlaceholder: true,
           ),
         ),
       ),
@@ -785,7 +803,10 @@ class _CardEditScreenState extends State<CardEditScreen> {
       onChanged: (value) {
         final cleaned = value.replaceAll(' ', '');
         final newNetwork = CardNetworkUtils.detectNetwork(cleaned);
-        setState(() => _detectedNetwork = newNetwork);
+        setState(() {
+          _existingNetwork = null;
+          _detectedNetwork = newNetwork;
+        });
       },
       validator: (value) {
         if (value == null || value.isEmpty) return 'Required';

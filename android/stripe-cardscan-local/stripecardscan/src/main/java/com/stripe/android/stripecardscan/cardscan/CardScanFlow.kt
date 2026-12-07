@@ -88,14 +88,10 @@ internal abstract class CardScanFlow(
                 mainLoopJob = subscribeTo(
                     imageStream.mapNotNull { cameraImage ->
                         val bounds = viewFinder() ?: return@mapNotNull null
-                        // Try different text orientations across frames without
-                        // running extra inferences per frame. Keep testing upright
-                        // as often as all rotated orientations combined.
-                        val rotation = if (bounds.height() > bounds.width()) {
-                            val rotationIndex = portraitFrames.getAndIncrement() % PORTRAIT_ROTATIONS.size
-                            PORTRAIT_ROTATIONS[rotationIndex]
+                        val sample = if (bounds.height() > bounds.width()) {
+                            PORTRAIT_SAMPLES[portraitFrames.getAndIncrement() % PORTRAIT_SAMPLES.size]
                         } else {
-                            0f
+                            upright
                         }
                         SSDOcr.cameraPreviewToInput(
                             cameraImage.image,
@@ -104,7 +100,8 @@ internal abstract class CardScanFlow(
                                 cameraImage.image.width.toFloat() / cameraImage.image.height
                             ).centerOn(cameraImage.viewBounds),
                             bounds,
-                            rotation,
+                            sample.rotation,
+                            sample.bandAlignment,
                         )
                     },
                     coroutineScope
@@ -171,8 +168,22 @@ internal abstract class CardScanFlow(
         return PendingCleanup(analyzerPool, analyzerJob)
     }
 
+    private data class PortraitSample(
+        val rotation: Float,
+        val bandAlignment: Float? = null,
+    )
+
     private companion object {
-        val PORTRAIT_ROTATIONS = floatArrayOf(0f, 90f, 0f, 270f, 0f, 180f)
+        val upright = PortraitSample(0f)
+        val PORTRAIT_SAMPLES = listOf(
+            upright,
+            PortraitSample(0f, bandAlignment = 0f),
+            PortraitSample(90f),
+            upright,
+            PortraitSample(0f, bandAlignment = 1f),
+            PortraitSample(270f),
+            PortraitSample(180f),
+        )
     }
 
     private data class PendingCleanup(

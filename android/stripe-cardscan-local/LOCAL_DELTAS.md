@@ -70,10 +70,14 @@ are retained; lifecycle/allocation hardening candidates are recorded for follow-
 - `cardscan/CardScanActivity.kt`: removes analytics and Dagger setup; adds the
   CardVault result contract, bounded gallery import, accepted-frame persistence,
   20-second timeout, lifecycle cleanup, CardVault scan-state UI, and the
-  orientation control.
+  orientation control, portrait scan-state artwork, and CardVault's capture
+  preference.
+- `scanui/ScanActivity.kt`: applies that capture preference when the scanner
+  window is created, including when system bars are hidden again on resume.
 - `cardscan/CardScanFlow.kt`: waits for in-flight native inference before
   closing interpreters, preventing teardown races and native crashes. It
-  reads updated preview crop bounds and samples portrait text rotations.
+  reads updated preview crop bounds and samples portrait text rotations and
+  overlapping bands for upright text.
 - `cardscan/result/MainLoopAggregator.kt`: requires repeated Luhn-valid PAN
   agreement, retains only the sharpest matching preview crop, and recycles all
   rejected bitmaps.

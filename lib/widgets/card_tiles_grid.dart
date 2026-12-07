@@ -163,7 +163,6 @@ class CardTile extends StatelessWidget {
                                   size: 18,
                                   useSmall: false,
                                   backgroundColor: primaryColor,
-                                  foregroundColor: textColor,
                                   maxWidth: 76,
                                 ),
                               ),

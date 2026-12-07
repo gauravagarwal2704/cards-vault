@@ -142,6 +142,148 @@ void main() {
     );
   });
 
+  testWidgets('JCB keeps all its colors on a dark widget card', (tester) async {
+    final result = await tester.runAsync(
+      () => WidgetCardArtwork.render(
+        _card('JCB'),
+        fallbackPrimary: Colors.black,
+        fallbackSecondary: Colors.black,
+      ),
+    );
+    final logo = img.decodePng(result!['logo'] as Uint8List)!;
+    expect(logo.any((p) => p.r > 160 && p.g < 80 && p.b < 90), isTrue);
+    expect(logo.any((p) => p.g > 100 && p.r < 80 && p.b < 115), isTrue);
+    expect(logo.any((p) => p.b > 115 && p.r < 80 && p.g < 115), isTrue);
+  });
+
+  testWidgets('Axis widget logo turns white on the low-contrast gradient', (
+    tester,
+  ) async {
+    for (final (id, usesWhite) in [
+      ('gradient_08', true),
+      ('gradient_09', false),
+    ]) {
+      final result = await tester.runAsync(
+        () => WidgetCardArtwork.render(
+          _card('Visa', design: id).copyWith(bankId: 'axis'),
+          fallbackPrimary: Colors.black,
+          fallbackSecondary: Colors.black,
+        ),
+      );
+      final logo = img.decodePng(result!['bankLogo'] as Uint8List)!;
+      expect(
+        logo.any(
+          (p) => p.a == 255 && p.r == 0xAE && p.g == 0x28 && p.b == 0x5D,
+        ),
+        !usesWhite,
+      );
+      expect(
+        logo.any((p) => p.a == 255 && p.r == 255 && p.g == 255 && p.b == 255),
+        usesWhite,
+      );
+      // The gaps between the letters stay transparent.
+      expect(
+        logo.any(
+          (p) =>
+              p.a == 0 &&
+              p.x > logo.width / 3 &&
+              p.x < logo.width * .85 &&
+              p.y > logo.height / 4 &&
+              p.y < logo.height * .75,
+        ),
+        isTrue,
+      );
+    }
+  });
+
+  testWidgets(
+    'requested logos retain their brand pixels on dark and light cards',
+    (tester) async {
+      for (final design in ['gradient_08', 'gradient_09']) {
+        for (final (bank, network, issuerColors, networkColors) in [
+          (
+            'yes',
+            'Visa',
+            [0x005192, 0xC4261B],
+            [design == 'gradient_08' ? 0xFFFFFF : 0x1434CB],
+          ),
+          ('kotak', 'Mastercard', [0x003874, 0xED1C24], [0xEB001B, 0xF79E1B]),
+          (
+            'axis',
+            'JCB',
+            [design == 'gradient_08' ? 0xFFFFFF : 0xAE285D],
+            [0x0A4EA1, 0xEE1C24, 0x05A551],
+          ),
+        ]) {
+          final result = await tester.runAsync(
+            () => WidgetCardArtwork.render(
+              _card(network, design: design).copyWith(bankId: bank),
+              fallbackPrimary: Colors.black,
+              fallbackSecondary: Colors.black,
+            ),
+          );
+          for (final (key, expectedColors) in [
+            ('bankLogo', issuerColors),
+            ('logo', networkColors),
+          ]) {
+            final logo = img.decodePng(result![key] as Uint8List)!;
+            final opaqueColors = {
+              for (final pixel in logo)
+                if (pixel.a == 255)
+                  (pixel.r.toInt() << 16) |
+                      (pixel.g.toInt() << 8) |
+                      pixel.b.toInt(),
+            };
+            expect(
+              opaqueColors,
+              containsAll(expectedColors),
+              reason: '$design / $bank / $network / $key',
+            );
+          }
+        }
+      }
+    },
+  );
+
+  testWidgets(
+    'ICICI widget artwork turns only the low-contrast lettering white',
+    (tester) async {
+      for (final (design, usesWhite) in [
+        ('gradient_blur_04', true),
+        ('gradient_09', false),
+      ]) {
+        final result = await tester.runAsync(
+          () => WidgetCardArtwork.render(
+            _card('Visa', design: design).copyWith(bankId: 'icici'),
+            fallbackPrimary: Colors.black,
+            fallbackSecondary: Colors.black,
+          ),
+        );
+        final logo = img.decodePng(result!['bankLogo'] as Uint8List)!;
+        final colors = {
+          for (final pixel in logo)
+            if (pixel.a == 255)
+              (pixel.r.toInt() << 16) |
+                  (pixel.g.toInt() << 8) |
+                  pixel.b.toInt(),
+        };
+        expect(colors, containsAll([0xF06321, 0xAE282E]));
+        expect(colors.contains(0x004A7F), !usesWhite);
+        expect(
+          logo.any(
+            (pixel) =>
+                pixel.x > logo.width / 3 &&
+                pixel.a == 255 &&
+                pixel.r == 255 &&
+                pixel.g == 255 &&
+                pixel.b == 255,
+          ),
+          usesWhite,
+        );
+      }
+    },
+  );
+
   testWidgets('bank without a real logo falls back to its name', (
     tester,
   ) async {

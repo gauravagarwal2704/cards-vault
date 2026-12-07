@@ -124,7 +124,7 @@ class WalletCard extends StatelessWidget {
                 if (_visibility.shows(CardOverlay.networkLogo))
                   _buildNetworkLogo(),
                 if (bank != null && _visibility.shows(CardOverlay.bankLogo))
-                  _buildBankLogo(primaryColor, foregroundColor),
+                  _buildBankLogo(primaryColor),
               ],
             ),
           ),
@@ -290,7 +290,7 @@ class WalletCard extends StatelessWidget {
     return Icon(Icons.contactless, color: color, size: 26);
   }
 
-  Widget _buildBankLogo(Color primaryColor, Color foregroundColor) {
+  Widget _buildBankLogo(Color primaryColor) {
     if (bank == null) return const SizedBox.shrink();
 
     return Positioned(
@@ -301,7 +301,6 @@ class WalletCard extends StatelessWidget {
         size: 48,
         useSmall: false,
         backgroundColor: primaryColor,
-        foregroundColor: foregroundColor,
         maxWidth: 130,
       ),
     );

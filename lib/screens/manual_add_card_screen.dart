@@ -23,6 +23,7 @@ import '../widgets/card_background_preview_swiper.dart';
 import '../widgets/card_background_surface.dart';
 import '../widgets/group_picker_sheet.dart';
 import '../widgets/card_network_logo.dart';
+import '../widgets/card_network_picker.dart';
 import '../widgets/wallet_card.dart';
 import '../widgets/sticky_card_editor.dart';
 import '../widgets/wallet_card_face.dart';
@@ -68,6 +69,9 @@ class _ManualAddCardScreenState extends State<ManualAddCardScreen> {
   bool _isLoading = false;
   Set<String> _existingCardholderNames = {};
   CardNetwork _detectedNetwork = CardNetwork.unknown;
+  CardNetwork? _networkOverride;
+
+  CardNetwork get _network => _networkOverride ?? _detectedNetwork;
 
   double get _effectiveBackgroundImageBlur =>
       (_backgroundMode == CardBackgroundMode.customImage &&
@@ -133,7 +137,8 @@ class _ManualAddCardScreenState extends State<ManualAddCardScreen> {
             ? null
             : _cardholderController.text,
         cvv: _cvvController.text.isEmpty ? null : _cvvController.text,
-        cardType: _detectCardType(cardNumber),
+        cardType: CardNetworkUtils.getNetworkName(_network),
+        hasManualNetwork: _networkOverride != null,
         id: cardIdForSave,
         savedDate: DateTime.now(),
         readMethod: ReadMethod.manual,
@@ -205,9 +210,6 @@ class _ManualAddCardScreenState extends State<ManualAddCardScreen> {
       if (mounted) setState(() => _isLoading = false);
     }
   }
-
-  String _detectCardType(String cardNumber) =>
-      CardNetworkUtils.cardTypeFromNumber(cardNumber);
 
   String _formatCardNumber(String text) {
     text = text.replaceAll(' ', '');
@@ -428,7 +430,8 @@ class _ManualAddCardScreenState extends State<ManualAddCardScreen> {
                 ? _overlayVisibility
                 : const CardOverlayVisibility(),
             bank: _selectedBank,
-            network: _detectedNetwork,
+            network: _network,
+            onNetworkTap: _isLoading ? null : _pickNetwork,
             categoryName: _cardCategory == CardCategory.credit
                 ? 'Credit'
                 : 'Debit',
@@ -481,6 +484,18 @@ class _ManualAddCardScreenState extends State<ManualAddCardScreen> {
     );
   }
 
+  Future<void> _pickNetwork() async {
+    final selected = await showCardNetworkPicker(
+      context,
+      selection: _networkOverride,
+      detected: _detectedNetwork,
+    );
+    if (!mounted || selected == null) return;
+    setState(() {
+      _networkOverride = selected == CardNetwork.unknown ? null : selected;
+    });
+  }
+
   Widget _buildCardNumberField() {
     final themeProvider = context.watch<ThemeProvider>();
 
@@ -489,11 +504,16 @@ class _ManualAddCardScreenState extends State<ManualAddCardScreen> {
       keyboardType: TextInputType.number,
       inputFormatters: [CardNumberFormatter(network: _detectedNetwork)],
       decoration: _inputDecoration('Card Number', Icons.credit_card).copyWith(
-        suffixIcon: Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: CardNetworkLogo(
-            cardNumber: _cardNumberController.text,
-            height: 18,
+        suffixIcon: IconButton(
+          key: const ValueKey('card-number-network'),
+          tooltip: 'Change card network',
+          onPressed: _isLoading ? null : _pickNetwork,
+          icon: CardNetworkLogo(
+            cardNumber: '',
+            forceNetwork: _network,
+            height: 24,
+            backgroundColor: Theme.of(context).colorScheme.surface,
+            showPlaceholder: true,
           ),
         ),
       ),

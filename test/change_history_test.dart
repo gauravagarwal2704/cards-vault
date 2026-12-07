@@ -10,14 +10,20 @@ void main() {
     final release = AppRelease.history.first;
     final version = '${release.version}+${release.buildNumber}';
     final manifest = File('pubspec.yaml').readAsStringSync();
-    expect(
-      RegExp(
-        r'^version:\s*(\S+)',
-        multiLine: true,
-      ).firstMatch(manifest)!.group(1),
-      version,
-    );
-    expect(File('CHANGELOG.md').readAsStringSync(), contains('## [$version]'));
+    final packageVersion = RegExp(
+      r'^version:\s*(\S+)',
+      multiLine: true,
+    ).firstMatch(manifest)!.group(1);
+    final changelog = File('CHANGELOG.md').readAsStringSync();
+    expect(packageVersion, version);
+    final section = changelog
+        .split(RegExp(r'^## ', multiLine: true))
+        .firstWhere((section) => section.startsWith('[$version] - '));
+    final changes = section
+        .split('\n')
+        .where((line) => line.startsWith('- '))
+        .map((line) => line.substring(2));
+    expect(changes, orderedEquals(release.changes));
   });
 
   testWidgets('change history remains readable on a small screen', (

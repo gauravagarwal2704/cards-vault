@@ -218,6 +218,13 @@ void main() {
           1,
         );
         expect(preview, findsOneWidget);
+        final zoomSlider = find.byKey(const ValueKey('card-image-zoom'));
+        final blur = find.byKey(const ValueKey('card-image-blur'));
+        expect(
+          tester.getTopLeft(blur).dy,
+          greaterThan(tester.getBottomLeft(zoomSlider).dy),
+        );
+
         tester.widget<CardBackgroundPicker>(picker).onCustomImageChanged(null);
         await tester.pumpAndSettle();
         expect(find.byType(CardImageAlignmentPreview), findsNothing);

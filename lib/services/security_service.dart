@@ -1,10 +1,10 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-import 'auth_service.dart';
 import 'app_log_service.dart';
+import 'auth_service.dart';
 
 class SecurityService {
   static final SecurityService _instance = SecurityService._internal();
@@ -12,72 +12,70 @@ class SecurityService {
   SecurityService._internal();
 
   static const MethodChannel _channel = MethodChannel('cards_wallet/security');
+  static const _allowScreenshotsKey = 'developer_allow_screenshots';
 
-  int _preventionRefCount = 0;
   Future<void>? _initialization;
   bool _isInitialized = false;
+  bool _screenshotsAllowed = false;
 
   final AuthenticationCoordinator authentication = AuthenticationCoordinator();
 
-  bool get isInitialized => _isInitialized;
+  bool get supportsScreenshotBlocking => Platform.isAndroid;
+  bool get screenshotsAllowed => _screenshotsAllowed;
 
-  Future<void> initialize() {
-    if (_isInitialized) return Future<void>.value();
-    return _initialization ??= _initialize();
-  }
-
-  Future<void> _initialize() async {
-    // Install capture protection before the deferred first Flutter frame is
-    // released. This also proves the native security channel is ready.
-    await enableScreenshotPrevention();
+  Future<void> initialize() async {
+    if (_isInitialized) return;
+    await (_initialization ??= _initialize());
     _isInitialized = true;
   }
 
-  Future<void> enableScreenshotPrevention() async {
-    _preventionRefCount++;
-    if (_preventionRefCount == 1 && Platform.isAndroid) {
-      try {
-        await _channel.invokeMethod('enableScreenshotPrevention');
-      } catch (e, stackTrace) {
-        AppLogService.instance.recordFailure(
-          'Enable screenshot prevention',
-          e,
-          stackTrace,
-          category: 'Failure/Security',
-        );
-        debugPrint('Failed to enable screenshot prevention: $e');
+  Future<void> _initialize() async {
+    if (!supportsScreenshotBlocking) return;
+
+    // Apply the saved setting before the first Flutter frame is released.
+    var allowed = false;
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      allowed = preferences.getBool(_allowScreenshotsKey) ?? false;
+    } catch (error, stackTrace) {
+      _recordFailure(error, stackTrace);
+    }
+    try {
+      await _applyScreenshotSetting(allowed);
+      _screenshotsAllowed = allowed;
+    } catch (error, stackTrace) {
+      _recordFailure(error, stackTrace);
+    }
+  }
+
+  Future<void> setScreenshotsAllowed(bool allowed) async {
+    if (!supportsScreenshotBlocking || allowed == _screenshotsAllowed) return;
+
+    final preferences = await SharedPreferences.getInstance();
+    try {
+      await _applyScreenshotSetting(allowed);
+      if (!await preferences.setBool(_allowScreenshotsKey, allowed)) {
+        throw StateError('Screenshot preference could not be saved');
       }
+      _screenshotsAllowed = allowed;
+    } catch (error, stackTrace) {
+      _recordFailure(error, stackTrace);
+      await _applyScreenshotSetting(_screenshotsAllowed);
+      await preferences.setBool(_allowScreenshotsKey, _screenshotsAllowed);
+      rethrow;
     }
   }
 
-  Future<void> disableScreenshotPrevention() async {
-    if (_preventionRefCount > 0) {
-      _preventionRefCount--;
-    }
-    if (_preventionRefCount == 0 && Platform.isAndroid) {
-      try {
-        await _channel.invokeMethod('disableScreenshotPrevention');
-      } catch (e, stackTrace) {
-        AppLogService.instance.recordFailure(
-          'Disable screenshot prevention',
-          e,
-          stackTrace,
-          category: 'Failure/Security',
-        );
-        debugPrint('Failed to disable screenshot prevention: $e');
-      }
-    }
-  }
+  Future<void> _applyScreenshotSetting(bool allowed) => _channel.invokeMethod(
+    allowed ? 'disableScreenshotPrevention' : 'enableScreenshotPrevention',
+  );
 
-  void preventScreenshots(BuildContext context) {
-    if (Platform.isAndroid) {
-      enableScreenshotPrevention();
-    }
-  }
-
-  void allowScreenshots(BuildContext context) {
-    if (Platform.isAndroid) {
-      disableScreenshotPrevention();
-    }
+  void _recordFailure(Object error, StackTrace stackTrace) {
+    AppLogService.instance.recordFailure(
+      'Change screenshot prevention',
+      error,
+      stackTrace,
+      category: 'Failure/Security',
+    );
   }
 }

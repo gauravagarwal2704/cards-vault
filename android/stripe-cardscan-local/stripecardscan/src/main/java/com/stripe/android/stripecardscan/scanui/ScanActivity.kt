@@ -87,8 +87,13 @@ internal abstract class ScanActivity : CameraPermissionCheckingActivity(), Corou
      */
     internal abstract val resultListener: ScanResultListener
 
+    protected open val shouldBlockScreenshots: Boolean = true
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (shouldBlockScreenshots) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
 
         onBackPressedDispatcher.addCallback {
             resultListener.userCanceled(CancellationReason.Back)
@@ -118,13 +123,7 @@ internal abstract class ScanActivity : CameraPermissionCheckingActivity(), Corou
     }
 
     protected open fun hideSystemUi() {
-        // Prevent screenshots and keep the screen on while scanning.
-        window.setFlags(
-            WindowManager.LayoutParams.FLAG_SECURE +
-                WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
-            WindowManager.LayoutParams.FLAG_SECURE +
-                WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-        )
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         // Hide both the navigation bar and the status bar. Allow system gestures to show the
         // navigation and status bar, but prevent the UI from resizing when they are shown.

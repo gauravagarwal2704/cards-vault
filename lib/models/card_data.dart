@@ -24,6 +24,7 @@ class CardData {
   final String? _encryptedUpiId;
   final String lastFourDigits;
   final String cardType;
+  final bool hasManualNetwork;
   final String? id;
   final DateTime? savedDate;
   final ReadMethod readMethod;
@@ -57,6 +58,7 @@ class CardData {
     String? encryptedUpiId,
     required this.lastFourDigits,
     required this.cardType,
+    this.hasManualNetwork = false,
     this.id,
     this.savedDate,
     this.readMethod = ReadMethod.nfc,
@@ -91,6 +93,7 @@ class CardData {
     String? ifscCode,
     String? upiId,
     required String cardType,
+    bool hasManualNetwork = false,
     String? id,
     DateTime? savedDate,
     ReadMethod readMethod = ReadMethod.nfc,
@@ -143,6 +146,7 @@ class CardData {
       encryptedUpiId: encryptedUpiId,
       lastFourDigits: lastFour,
       cardType: cardType,
+      hasManualNetwork: hasManualNetwork,
       id: id,
       savedDate: savedDate,
       readMethod: readMethod,
@@ -235,6 +239,7 @@ class CardData {
     String? encryptedUpiId,
     String? lastFourDigits,
     String? cardType,
+    bool? hasManualNetwork,
     String? id,
     DateTime? savedDate,
     ReadMethod? readMethod,
@@ -268,6 +273,7 @@ class CardData {
       encryptedUpiId: encryptedUpiId ?? _encryptedUpiId,
       lastFourDigits: lastFourDigits ?? this.lastFourDigits,
       cardType: cardType ?? this.cardType,
+      hasManualNetwork: hasManualNetwork ?? this.hasManualNetwork,
       id: id ?? this.id,
       savedDate: savedDate ?? this.savedDate,
       readMethod: readMethod ?? this.readMethod,
@@ -307,6 +313,7 @@ class CardData {
       'encryptedUpiId': _encryptedUpiId,
       'lastFourDigits': lastFourDigits,
       'cardType': cardType,
+      if (hasManualNetwork) 'hasManualNetwork': true,
       'id': id,
       'savedDate': savedDate?.toIso8601String(),
       'readMethod': readMethod.name,
@@ -338,6 +345,7 @@ class CardData {
       encryptedUpiId: json['encryptedUpiId'] as String?,
       lastFourDigits: json['lastFourDigits'] as String,
       cardType: json['cardType'] as String,
+      hasManualNetwork: json['hasManualNetwork'] == true,
       id: json['id'] as String?,
       savedDate: json['savedDate'] != null
           ? DateTime.parse(json['savedDate'] as String)

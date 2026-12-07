@@ -18,3 +18,6 @@ CardVault uses issuer artwork to identify the selected bank or card provider. Th
 | Bajaj Finance | [Bajaj Finance wordmark](https://www.bajajfinserv.in/finserv-digital-annual-report-fy26/assets/images/bajaj-finance.png) · [Official brand identity](https://www.bajajfinserv.in/finserv-digital-annual-report-fy26/our-refreshed-brand-identity.html) |
 | BOBCARD | [Website wordmark](https://www.bobcard.co.in/_next/static/media/bobcard-logo.ce0e92dd.svg) |
 | SBI Card | [Company logo download](https://www.sbicard.com/lscs/v1/rsvnlt/nodeid/14821891191389234554) · [SBI Card media kit](https://www.sbicard.com/en/who-we-are/media.page) |
+| Pluxee | [Pluxee India website logo](https://www.pluxee.in/sites/g/files/jclxxe301/files/Pluxee-logo.png) |
+| Sodexo | [Sodexo corporate website logo](https://edge.sitecorecloud.io/sodexofrance1-sodexocorpsites-prod-e74c/media/Project/Sodexo-Corp/Global/Media-prod/Images/Logos/Sodexo_Logotype_Blue.png) |
+| Edenred | [Edenred India website logo](https://cdn.prod.website-files.com/68159937a9248c5dc4a0de89/681599f2123109e01e126169_Edenred_Digital-use.avif) |

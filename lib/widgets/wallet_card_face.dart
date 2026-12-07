@@ -25,6 +25,7 @@ class WalletCardFace extends StatelessWidget {
     required this.backgroundColor,
     required this.foregroundColor,
     this.snapshotSecurityCode,
+    this.onNetworkTap,
     this.overlayVisibility = const CardOverlayVisibility(),
   });
 
@@ -36,6 +37,7 @@ class WalletCardFace extends StatelessWidget {
   final String cardholderName;
   final String expiryDate;
   final String? snapshotSecurityCode;
+  final VoidCallback? onNetworkTap;
   final Color backgroundColor;
   final Color foregroundColor;
   final CardOverlayVisibility overlayVisibility;
@@ -70,6 +72,14 @@ class WalletCardFace extends StatelessWidget {
           ),
         ],
       ),
+    );
+    final networkLogo = CardNetworkLogo(
+      cardNumber: '',
+      forceNetwork: network,
+      height: 64,
+      maxWidth: network == CardNetwork.rupay ? 67 : 100,
+      backgroundColor: backgroundColor,
+      showPlaceholder: onNetworkTap != null,
     );
     final cvv = snapshotSecurityCode;
 
@@ -125,7 +135,6 @@ class WalletCardFace extends StatelessWidget {
                                 size: 30,
                                 useSmall: false,
                                 backgroundColor: backgroundColor,
-                                foregroundColor: foregroundColor,
                                 maxWidth: 150,
                               ),
                             ),
@@ -234,19 +243,34 @@ class WalletCardFace extends StatelessWidget {
                       child: Align(
                         alignment: Alignment.bottomRight,
                         widthFactor: 1,
-                        child: Transform.translate(
-                          offset: Offset(
-                            0,
-                            network == CardNetwork.rupay ? 0 : 16,
-                          ),
-                          child: CardNetworkLogo(
-                            cardNumber: '',
-                            forceNetwork: network,
-                            height: 64,
-                            maxWidth: 100,
-                            backgroundColor: backgroundColor,
-                          ),
-                        ),
+                        child: onNetworkTap == null
+                            ? networkLogo
+                            : Semantics(
+                                container: true,
+                                button: true,
+                                label: 'Change card network',
+                                onTap: onNetworkTap,
+                                child: Material(
+                                  type: MaterialType.transparency,
+                                  child: InkWell(
+                                    key: const ValueKey('preview-card-network'),
+                                    excludeFromSemantics: true,
+                                    onTap: onNetworkTap,
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        minWidth: 48,
+                                        minHeight: 48,
+                                      ),
+                                      child: Align(
+                                        alignment: Alignment.bottomRight,
+                                        widthFactor: 1,
+                                        heightFactor: 1,
+                                        child: networkLogo,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
                       ),
                     ),
                   ),

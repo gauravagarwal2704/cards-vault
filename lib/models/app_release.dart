@@ -13,6 +13,27 @@ class AppRelease {
 
   static const history = [
     AppRelease(
+      version: '1.16.0',
+      buildNumber: 62,
+      date: '7 December 2026',
+      changes: [
+        'Improved Android scanning for vertical cards, including the portrait outline and recognition of printed numbers.',
+        'Tap the network logo when adding or editing a card to choose its network. Filter Home by network, and keep manual choices in backups.',
+        'Added Pluxee, Sodexo Meal Pass, and Edenred Ticket Restaurant logos. Removed Google Pay from the network picker.',
+        'Improved issuer and network logo contrast, kept Mastercard artwork outline-free, and aligned rectangular logos. Fixed missing RuPay logos on Home and reduced their size in previews.',
+        'Added the selected CardVault logo to the Home header.',
+        'Restored the default vertical carousel while customization is paused. Cards are opaque, and swiping left shows larger outlined action buttons while fading the cards behind them.',
+        'Moved Background blur directly below Zoom when editing custom card images.',
+        'Added an Android Developer options switch to allow screenshots and screen recording.',
+        'Expanded the Indian bank and issuer picker with more providers, logos, and an inline browse button.',
+        'Improved RuPay recognition and updated card details and sharing controls. Copied details stay masked, and shared snapshots can include a saved CVV beside expiry.',
+        'Added app sharing, Google Play ratings, feedback, and support to Settings.',
+        'Made Orchid and the burgundy CardVault icon the defaults for new installations, with updated launcher, widget, and Play Store artwork.',
+        'Fixed Android startup branding, duplicate launcher icons in debug and profile builds, the welcome screen when the keyboard is open, and the Custom stack hint replaying while idle.',
+        'Published CardVault under the MIT license and renewed the review of the pinned offline Android scanner.',
+      ],
+    ),
+    AppRelease(
       version: '1.15.7',
       buildNumber: 61,
       date: '3 December 2026',

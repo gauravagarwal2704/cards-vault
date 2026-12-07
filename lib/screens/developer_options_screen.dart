@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../providers/theme_provider.dart';
 import '../services/auth_service.dart';
 import '../services/app_log_service.dart';
+import '../services/security_service.dart';
 import '../theme/app_typography.dart';
 import '../theme/app_colors.dart';
 import 'feedback_support_screen.dart';
@@ -16,7 +17,30 @@ class DeveloperOptionsScreen extends StatefulWidget {
 }
 
 class _DeveloperOptionsScreenState extends State<DeveloperOptionsScreen> {
+  final _security = SecurityService();
   bool _testingAuthentication = false;
+  bool _savingScreenshotSetting = false;
+
+  Future<void> _setScreenshotsAllowed(bool allowed) async {
+    setState(() => _savingScreenshotSetting = true);
+    try {
+      await _security.setScreenshotsAllowed(allowed);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not change screenshot blocking')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _savingScreenshotSetting = false);
+    }
+  }
+
+  Future<void> _disableDeveloperOptions() async {
+    await _setScreenshotsAllowed(false);
+    if (mounted && !_security.screenshotsAllowed) Navigator.pop(context, true);
+  }
+
   void _openFeedback() {
     AppLogService.instance.action('Support', 'Share Logs selected');
     Navigator.push<void>(
@@ -84,9 +108,11 @@ class _DeveloperOptionsScreenState extends State<DeveloperOptionsScreen> {
             child: SwitchListTile(
               key: const ValueKey('developer-options-enabled-toggle'),
               value: true,
-              onChanged: (enabled) {
-                if (!enabled) Navigator.pop(context, true);
-              },
+              onChanged: _savingScreenshotSetting
+                  ? null
+                  : (enabled) {
+                      if (!enabled) _disableDeveloperOptions();
+                    },
               secondary: Icon(Icons.developer_mode_outlined, color: secondary),
               title: Text(
                 'Developer options',
@@ -100,6 +126,28 @@ class _DeveloperOptionsScreenState extends State<DeveloperOptionsScreen> {
             ),
           ),
           const SizedBox(height: 12),
+          if (_security.supportsScreenshotBlocking) ...[
+            Material(
+              color: theme.getCardColor(),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: theme.getOutlineColor()),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: SwitchListTile(
+                value: _security.screenshotsAllowed,
+                onChanged: _savingScreenshotSetting
+                    ? null
+                    : _setScreenshotsAllowed,
+                secondary: Icon(Icons.screenshot_outlined, color: secondary),
+                title: const Text('Allow screenshots'),
+                subtitle: const Text(
+                  'Allow screenshots and screen recording in CardVault.',
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
             child: Text(

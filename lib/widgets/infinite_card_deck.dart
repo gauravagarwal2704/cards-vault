@@ -33,6 +33,7 @@ class InfiniteCardDeck extends StatefulWidget {
   final Function(CardData card)? onCardEdit;
   final Set<String> selectedCardIds;
   final bool selectionMode;
+  final bool showCardActions;
   final int initialIndex;
   final CarouselOptions options;
 
@@ -47,6 +48,7 @@ class InfiniteCardDeck extends StatefulWidget {
     this.onCardEdit,
     this.selectedCardIds = const {},
     this.selectionMode = false,
+    this.showCardActions = true,
     this.initialIndex = 0,
     this.options = defaultCarouselOptions,
   });
@@ -67,8 +69,10 @@ class _InfiniteCardDeckState extends State<InfiniteCardDeck>
   late AnimationController _animationController;
   double _currentIndex = 0;
   double _targetIndex = 0;
+  double _dragIndex = 0;
   double _dragPixelsPerCard = 120;
   int _lastHapticIndex = 0;
+  ({Object cardKey, double progress})? _actionSwipe;
 
   // Credit card aspect ratio: 85.6mm x 53.98mm = 1.586:1
   static const double _cardAspectRatio = 1.586;
@@ -77,6 +81,11 @@ class _InfiniteCardDeckState extends State<InfiniteCardDeck>
   int _lastReportedIndex = 0;
 
   final Map<String, _DecryptedCardData> _cardDataCache = {};
+
+  bool get _horizontal => widget.options.direction == Axis.horizontal;
+  bool get _bounded => widget.options.effect == CarouselEffect.rubberBand;
+  bool get _reduceMotion =>
+      widget.options.reduceMotion || AppMotion.reduceMotion(context);
 
   @override
   void initState() {
@@ -98,7 +107,11 @@ class _InfiniteCardDeckState extends State<InfiniteCardDeck>
   void didUpdateWidget(covariant InfiniteCardDeck oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    if (oldWidget.cards.length != widget.cards.length) {
+    if (oldWidget.cards.length != widget.cards.length ||
+        oldWidget.options.direction != widget.options.direction ||
+        oldWidget.options.effect != widget.options.effect ||
+        (!oldWidget.options.reduceMotion && widget.options.reduceMotion)) {
+      _actionSwipe = null;
       _animationController.stop();
       if (widget.cards.isEmpty) {
         _targetIndex = 0;
@@ -165,34 +178,40 @@ class _InfiniteCardDeckState extends State<InfiniteCardDeck>
 
   void _onAnimationUpdate() {
     if (!mounted) return;
-    setState(() => _currentIndex = _animationController.value);
+    setState(() {
+      final nextIndex = _animationController.value;
+      if (nextIndex.round() != _currentIndex.round()) _actionSwipe = null;
+      _currentIndex = nextIndex;
+    });
   }
 
   void _animateToIndex(double target, {double velocity = 0}) {
     _targetIndex = target;
-    final reduceMotion =
-        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-
-    if (reduceMotion) {
+    if (_reduceMotion) {
       _animationController.stop();
       _animationController.value = target;
       _completeTransition();
       return;
     }
 
-    final spring = switch (widget.options.swipe) {
-      CarouselSwipe.precise => const SpringDescription(
-        mass: 1,
-        stiffness: 460,
-        damping: 44,
-      ),
-      CarouselSwipe.balanced => AppMotion.carouselSpring,
-      CarouselSwipe.gliding => const SpringDescription(
-        mass: 1,
-        stiffness: 245,
-        damping: 24,
-      ),
-    };
+    final momentum = widget.options.momentum;
+    final spring = widget.options.effect == CarouselEffect.spring
+        ? const SpringDescription(mass: 1, stiffness: 310, damping: 19)
+        : SpringDescription(
+            mass: 1,
+            stiffness: CarouselOptions.interpolate(
+              momentum,
+              460,
+              AppMotion.carouselSpring.stiffness,
+              245,
+            ),
+            damping: CarouselOptions.interpolate(
+              momentum,
+              44,
+              AppMotion.carouselSpring.damping,
+              24,
+            ),
+          );
     _animationController.animateWith(
       SpringSimulation(
         spring,
@@ -212,47 +231,66 @@ class _InfiniteCardDeckState extends State<InfiniteCardDeck>
       _animationController.value = _targetIndex;
     }
 
-    HapticFeedback.lightImpact();
     if (currentIdx != _lastReportedIndex) {
+      if (widget.options.haptics &&
+          currentIdx != _getRealIndex(_lastHapticIndex)) {
+        HapticFeedback.selectionClick();
+      }
       _lastReportedIndex = currentIdx;
       widget.onCardChanged?.call(currentIdx);
     }
   }
 
-  void _onVerticalDragStart(DragStartDetails details) {
+  void _onDragStart(DragStartDetails details) {
     _animationController.stop();
+    _dragIndex = _currentIndex;
     _lastHapticIndex = _currentIndex.round();
   }
 
-  void _onVerticalDragUpdate(DragUpdateDetails details) {
-    final delta = details.primaryDelta ?? 0;
-    final newIndex = _currentIndex - (delta / _dragPixelsPerCard);
-    final newRoundedIndex = newIndex.round();
-
-    if (newRoundedIndex != _lastHapticIndex) {
-      _lastHapticIndex = newRoundedIndex;
-      HapticFeedback.selectionClick();
+  void _onDragUpdate(DragUpdateDetails details) {
+    _dragIndex -= (details.primaryDelta ?? 0) / _dragPixelsPerCard;
+    var position = _dragIndex;
+    if (_bounded) {
+      final limit = _clampIndex(_dragIndex);
+      final overshoot = _dragIndex - limit;
+      position = _reduceMotion
+          ? limit
+          : limit + overshoot * .35 / (1 + overshoot.abs());
     }
 
-    _animationController.value = newIndex;
+    final roundedIndex = _bounded
+        ? _clampIndex(position).round()
+        : position.round();
+    if (roundedIndex != _lastHapticIndex) {
+      _lastHapticIndex = roundedIndex;
+      if (widget.options.haptics) HapticFeedback.selectionClick();
+    }
+
+    _animationController.value = position;
   }
 
-  void _onVerticalDragEnd(DragEndDetails details) {
-    final indexVelocity = -(details.primaryVelocity ?? 0) / _dragPixelsPerCard;
-    final projectedMove = switch (widget.options.swipe) {
-      CarouselSwipe.precise => 0.0,
-      CarouselSwipe.balanced => (indexVelocity * 0.16).clamp(-3.0, 3.0),
-      CarouselSwipe.gliding => (indexVelocity * 0.28).clamp(-5.0, 5.0),
-    };
-    final target = (_currentIndex + projectedMove).roundToDouble();
+  void _onDragEnd(DragEndDetails details) {
+    final velocity = -(details.primaryVelocity ?? 0) / _dragPixelsPerCard;
+    final momentum = widget.options.momentum;
+    final projection = CarouselOptions.interpolate(momentum, 0, .16, .28);
+    final travel = CarouselOptions.interpolate(momentum, 0, 3, 5);
+    final projectedMove = (velocity * projection).clamp(-travel, travel);
+    final position = _currentIndex + projectedMove;
+    final target = _bounded ? _clampIndex(position) : position;
 
     _animateToIndex(
-      target,
-      velocity: widget.options.swipe == CarouselSwipe.precise
-          ? 0
-          : indexVelocity,
+      target.roundToDouble(),
+      velocity: momentum == 0 ? 0 : velocity,
     );
   }
+
+  void _onDragCancel() {
+    final target = _bounded ? _clampIndex(_currentIndex) : _currentIndex;
+    _animateToIndex(target.roundToDouble());
+  }
+
+  double _clampIndex(double position) =>
+      position.clamp(0.0, (widget.cards.length - 1).toDouble());
 
   void _onCardTapped(int virtualIndex) {
     _animateToIndex(virtualIndex.toDouble());
@@ -265,7 +303,7 @@ class _InfiniteCardDeckState extends State<InfiniteCardDeck>
   }
 
   double _packedDistance(double depth) {
-    final compression = widget.options.spacing.depthCompression;
+    final compression = widget.options.depthCompression;
     return (1 - math.pow(compression, depth)) / (1 - compression);
   }
 
@@ -277,9 +315,14 @@ class _InfiniteCardDeckState extends State<InfiniteCardDeck>
 
     return ClipRect(
       child: GestureDetector(
-        onVerticalDragStart: _onVerticalDragStart,
-        onVerticalDragUpdate: _onVerticalDragUpdate,
-        onVerticalDragEnd: _onVerticalDragEnd,
+        onVerticalDragStart: _horizontal ? null : _onDragStart,
+        onVerticalDragUpdate: _horizontal ? null : _onDragUpdate,
+        onVerticalDragEnd: _horizontal ? null : _onDragEnd,
+        onVerticalDragCancel: _horizontal ? null : _onDragCancel,
+        onHorizontalDragStart: _horizontal ? _onDragStart : null,
+        onHorizontalDragUpdate: _horizontal ? _onDragUpdate : null,
+        onHorizontalDragEnd: _horizontal ? _onDragEnd : null,
+        onHorizontalDragCancel: _horizontal ? _onDragCancel : null,
         behavior: HitTestBehavior.opaque,
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -287,8 +330,13 @@ class _InfiniteCardDeckState extends State<InfiniteCardDeck>
             final stackHeight = constraints.maxHeight - indicatorSpace;
             if (stackHeight <= 0) return const SizedBox.shrink();
 
+            final horizontalWidth = widget.options.layout == CarouselLayout.fan
+                ? .67
+                : .81;
             final cardWidth = math.min(
-              constraints.maxWidth * widget.options.size.widthFraction,
+              constraints.maxWidth *
+                  widget.options.widthFraction *
+                  (_horizontal ? horizontalWidth : 1),
               stackHeight * _cardAspectRatio,
             );
             if (cardWidth <= 0) return const SizedBox.shrink();
@@ -297,33 +345,39 @@ class _InfiniteCardDeckState extends State<InfiniteCardDeck>
             final horizontalPadding = (constraints.maxWidth - cardWidth) / 2;
             final visibleCardCount = math.min(
               widget.cards.length,
-              _maxVisibleCards,
+              _horizontal ? 5 : _maxVisibleCards,
             );
             final cardsAbove = (visibleCardCount - 1) ~/ 2;
             final cardsBelow = visibleCardCount - 1 - cardsAbove;
             final maxDepth = math.max(cardsAbove, cardsBelow);
             final packedDepth = _packedDistance(maxDepth.toDouble());
-            final availablePerSide = math.max(
-              0.0,
-              (stackHeight - cardHeight) / 2,
-            );
-            final spacing = widget.options.spacing;
-            final preferredPeek = cardHeight * spacing.peekFraction;
+            final availablePerSide = _horizontal
+                ? horizontalPadding
+                : math.max(0.0, (stackHeight - cardHeight) / 2);
+            final preferredPeek =
+                (_horizontal ? cardWidth : cardHeight) *
+                widget.options.peekFraction;
             final adaptivePeek = maxDepth == 0
                 ? preferredPeek
                 : availablePerSide / packedDepth;
+            final fitFraction = _horizontal
+                ? .65 + .35 * widget.options.spacing
+                : widget.options.fitFraction;
             final peekAmount = math.min(
               preferredPeek,
-              adaptivePeek * spacing.fitFraction,
+              adaptivePeek * fitFraction,
             );
             _dragPixelsPerCard = math.max(72.0, peekAmount * 2.8);
 
             final cardsToRender = <_CardRenderData>[];
+            final first = _currentIndex.round() - cardsAbove;
+            final firstVisible = _bounded
+                ? first.clamp(0, widget.cards.length - visibleCardCount)
+                : first;
 
-            // Render only the nearby depth window. Offscreen cards do not need
-            // to be painted while the user manipulates the deck.
-            for (int offset = -cardsAbove; offset <= cardsBelow; offset++) {
-              final virtualIndex = _currentIndex.round() + offset;
+            // Render only the nearby depth window.
+            for (var i = 0; i < visibleCardCount; i++) {
+              final virtualIndex = firstVisible + i;
               final realIndex = _getRealIndex(virtualIndex);
 
               // Calculate continuous difference from current scroll position
@@ -357,11 +411,24 @@ class _InfiniteCardDeckState extends State<InfiniteCardDeck>
             final indicatorTop = (lowestCardBottom + 16)
                 .clamp(0.0, math.max(0.0, constraints.maxHeight - 32))
                 .toDouble();
+            final focused = cardsToRender.last;
+            final focusedCard = widget.cards[focused.realIndex];
+            final swipe = _actionSwipe;
+            final focusProgress =
+                !widget.selectionMode &&
+                    widget.showCardActions &&
+                    focused.isFocused &&
+                    swipe != null &&
+                    swipe.cardKey == (focusedCard.id ?? focusedCard)
+                ? swipe.progress
+                : 0.0;
 
             return Stack(
               clipBehavior: Clip.hardEdge,
               children: [
-                ...cardsToRender.map((data) => _buildCardWidget(data)),
+                ...cardsToRender
+                    .take(cardsToRender.length - 1)
+                    .map(_buildCardWidget),
                 if (widget.cards.length > 1)
                   Positioned(
                     left: 0,
@@ -377,6 +444,16 @@ class _InfiniteCardDeckState extends State<InfiniteCardDeck>
                       ),
                     ),
                   ),
+                if (focusProgress > 0)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: ColoredBox(
+                        color: Theme.of(context).colorScheme.surface
+                            .withValues(alpha: .94 * focusProgress),
+                      ),
+                    ),
+                  ),
+                _buildCardWidget(focused),
               ],
             );
           },
@@ -398,38 +475,21 @@ class _InfiniteCardDeckState extends State<InfiniteCardDeck>
     final absDiff = diff.abs();
     final isFocused = absDiff < 0.5;
 
-    // Continuous interpolation for smooth animation
-    double scale;
-    double yOffset;
-    double opacity;
-
-    if (absDiff < 0.01) {
-      // Exactly focused
-      scale = 1.0;
-      yOffset = 0;
-      opacity = 1.0;
-    } else {
-      // Scale decreases smoothly as card moves away from center
-      scale = (1.0 - absDiff * 0.045).clamp(0.86, 1.0);
-
-      // Compress cards farther from the focus so a large wallet still reads
-      // as one tidy deck instead of a tall, clipped column.
-      final packedDistance = _packedDistance(absDiff);
-      yOffset = diff.sign * peekAmount * packedDistance;
-
-      opacity = (1.0 - absDiff * 0.16).clamp(0.52, 1.0);
-    }
+    final scale = _reduceMotion ? 1.0 : (1 - absDiff * .045).clamp(.86, 1.0);
+    final offset = diff.sign * peekAmount * _packedDistance(absDiff);
+    final fan = !_reduceMotion && widget.options.layout == CarouselLayout.fan;
+    final angle = fan ? (diff * .062).clamp(-.19, .19) : 0.0;
 
     return _CardRenderData(
       realIndex: realIndex,
       virtualIndex: virtualIndex,
       diff: diff,
       scale: scale,
-      yPosition: centerY + yOffset,
+      yPosition: centerY + (_horizontal ? angle.abs() * 48 : offset),
       cardHeight: cardHeight,
       cardWidth: cardWidth,
-      horizontalPadding: horizontalPadding,
-      opacity: opacity,
+      horizontalPadding: horizontalPadding + (_horizontal ? offset : 0),
+      angle: angle,
       isFocused: isFocused,
     );
   }
@@ -458,19 +518,22 @@ class _InfiniteCardDeckState extends State<InfiniteCardDeck>
         onLongPress: data.isFocused
             ? () => widget.onCardLongPress?.call(widget.cards[data.realIndex])
             : null,
-        child: Opacity(
-          opacity: data.opacity.clamp(0.0, 1.0),
-          child: _buildCard(card, data.isFocused),
-        ),
+        child: _buildCard(card, data.isFocused, scaledWidth),
       ),
     );
 
-    // Wrap focused card with SwipeableCard
-    if (data.isFocused && !widget.selectionMode) {
+    if (data.isFocused && !widget.selectionMode && widget.showCardActions) {
       cardWidget = SwipeableCard(
         key: ValueKey('deck-swipe-${card.id ?? data.realIndex}'),
         cardWidth: scaledWidth,
         cardHeight: scaledHeight,
+        axis: _horizontal ? Axis.vertical : Axis.horizontal,
+        reduceMotion: _reduceMotion,
+        onRevealChanged: (progress) => setState(() {
+          _actionSwipe = progress == 0
+              ? null
+              : (cardKey: card.id ?? card, progress: progress);
+        }),
         onShare: () => widget.onCardShare?.call(widget.cards[data.realIndex]),
         onDelete: () => widget.onCardDelete?.call(widget.cards[data.realIndex]),
         onEdit: () => widget.onCardEdit?.call(widget.cards[data.realIndex]),
@@ -484,7 +547,9 @@ class _InfiniteCardDeckState extends State<InfiniteCardDeck>
       top: data.yPosition + (data.cardHeight - scaledHeight) / 2,
       width: scaledWidth,
       height: scaledHeight,
-      child: cardWidget,
+      child: data.angle == 0
+          ? cardWidget
+          : Transform.rotate(angle: data.angle, child: cardWidget),
     );
   }
 
@@ -498,7 +563,7 @@ class _InfiniteCardDeckState extends State<InfiniteCardDeck>
     return Semantics(
       label: 'Card ${currentIndex + 1} of $totalCards',
       child: AnimatedContainer(
-        duration: AppMotion.quick,
+        duration: _reduceMotion ? Duration.zero : AppMotion.quick,
         curve: AppMotion.standardCurve,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
@@ -519,7 +584,7 @@ class _InfiniteCardDeckState extends State<InfiniteCardDeck>
     );
   }
 
-  Widget _buildCard(CardData card, bool isFocused) {
+  Widget _buildCard(CardData card, bool isFocused, double width) {
     final configuredBank = card.bankId != null
         ? Banks.getById(card.bankId!)
         : null;
@@ -551,7 +616,7 @@ class _InfiniteCardDeckState extends State<InfiniteCardDeck>
 
     final cachedData = card.id != null ? _cardDataCache[card.id!] : null;
 
-    final walletCard = _WalletCardCompact(
+    final cardFace = _WalletCardCompact(
       bank: bank,
       bankName: bankName,
       cardName: cardName,
@@ -568,8 +633,22 @@ class _InfiniteCardDeckState extends State<InfiniteCardDeck>
       expiryDate: cachedData?.expiryDate,
     );
 
+    // A small horizontal card still needs the same space for its card lines.
+    // Lay the face out once at a readable width and scale it into the slot.
+    const minimumFaceWidth = 280.0;
+    final walletCard = width >= minimumFaceWidth
+        ? cardFace
+        : FittedBox(
+            fit: BoxFit.contain,
+            child: SizedBox(
+              width: minimumFaceWidth,
+              height: minimumFaceWidth / _cardAspectRatio,
+              child: cardFace,
+            ),
+          );
+
     if (!widget.selectionMode) {
-      if (isFocused && card.id != null && !AppMotion.reduceMotion(context)) {
+      if (isFocused && card.id != null && !_reduceMotion) {
         return WalletCardHero(tag: 'wallet-card-${card.id}', child: walletCard);
       }
       return walletCard;
@@ -583,7 +662,7 @@ class _InfiniteCardDeckState extends State<InfiniteCardDeck>
         Positioned.fill(
           child: IgnorePointer(
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
+              duration: _reduceMotion ? Duration.zero : AppMotion.quick,
               decoration: BoxDecoration(
                 color: isSelected
                     ? Theme.of(context).colorScheme.primary
@@ -602,7 +681,7 @@ class _InfiniteCardDeckState extends State<InfiniteCardDeck>
           top: 14,
           right: 14,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
+            duration: _reduceMotion ? Duration.zero : AppMotion.quick,
             width: 30,
             height: 30,
             decoration: BoxDecoration(
@@ -634,7 +713,7 @@ class _CardRenderData {
   final double cardHeight;
   final double cardWidth;
   final double horizontalPadding;
-  final double opacity;
+  final double angle;
   final bool isFocused;
 
   _CardRenderData({
@@ -646,7 +725,7 @@ class _CardRenderData {
     required this.cardHeight,
     required this.cardWidth,
     required this.horizontalPadding,
-    required this.opacity,
+    required this.angle,
     required this.isFocused,
   });
 }
@@ -929,7 +1008,6 @@ class _WalletCardCompact extends StatelessWidget {
         size: 22,
         useSmall: false,
         backgroundColor: primaryColor,
-        foregroundColor: foregroundColor,
         maxWidth: 96,
       ),
     );

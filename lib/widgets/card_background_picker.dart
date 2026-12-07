@@ -103,7 +103,9 @@ class CardBackgroundPicker extends StatelessWidget {
             ],
           ),
         ],
-        if (_supportsImageBlur) ...[
+        if (_isCatalogImage ||
+            (mode == CardBackgroundMode.customImage &&
+                !_canAlignCustomImage)) ...[
           const SizedBox(height: 14),
           _buildImageBlurControl(context),
         ],
@@ -111,10 +113,12 @@ class CardBackgroundPicker extends StatelessWidget {
     );
   }
 
-  bool get _supportsImageBlur =>
-      mode == CardBackgroundMode.customImage ||
-      (mode == CardBackgroundMode.catalog &&
-          selectedStyle == CardDesignStyle.image);
+  bool get _isCatalogImage =>
+      mode == CardBackgroundMode.catalog &&
+      selectedStyle == CardDesignStyle.image;
+
+  bool get _canAlignCustomImage =>
+      customImagePath?.isNotEmpty == true && onImagePlacementChanged != null;
 
   Widget _buildModeSelector(BuildContext context) {
     return SingleChildScrollView(
@@ -383,7 +387,7 @@ class CardBackgroundPicker extends StatelessWidget {
   Widget _buildImagePicker(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final path = customImagePath;
-    if (path != null && path.isNotEmpty && onImagePlacementChanged != null) {
+    if (_canAlignCustomImage) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -391,6 +395,8 @@ class CardBackgroundPicker extends StatelessWidget {
             placement: imagePlacement,
             onChanged: onImagePlacementChanged!,
           ),
+          _buildImageBlurControl(context),
+          const SizedBox(height: 8),
           Wrap(
             spacing: 12,
             children: [
@@ -487,6 +493,7 @@ class CardBackgroundPicker extends StatelessWidget {
           SizedBox(
             width: 150,
             child: Slider(
+              key: const ValueKey('card-image-blur'),
               value: blur,
               min: 0,
               max: 12,

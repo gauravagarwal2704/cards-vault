@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.16.1+63] - 2026-12-15
+- Improved icon visibility with high-contrast light outline icons.
+- Updated native Android launcher icons.
+- Incremented application version to 1.16.1 (build 63).
+
 ## [1.16.0+62] - 2026-12-07
 
 Includes changes since Play Store 1.14.2. Changes already available on GitHub through 1.15.7 are included.

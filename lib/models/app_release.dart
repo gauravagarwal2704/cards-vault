@@ -13,6 +13,16 @@ class AppRelease {
 
   static const history = [
     AppRelease(
+      version: '1.16.1',
+      buildNumber: 63,
+      date: '15 December 2026',
+      changes: [
+        'Added high-contrast light outline icons for improved visibility.',
+        'Updated native Android launcher icons, including the new 3D icon.',
+        'Updated CardVault application version to 1.16.1 (build 63).',
+      ],
+    ),
+    AppRelease(
       version: '1.16.0',
       buildNumber: 62,
       date: '7 December 2026',

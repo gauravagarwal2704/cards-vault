@@ -462,24 +462,37 @@ class SecureCardStorage {
     return filePath;
   }
 
-  /// Total size of stored photos, used to warn before a large export. Scoped to
-  /// a single card when [cardId] is given.
+  /// Total size of photo attachments and custom card backgrounds, used by the
+  /// export prompt. Built-in artwork and gradients are saved as design settings
+  /// and do not require additional image files in the backup.
+  /// Scoped to a single card when [cardId] is given.
   Future<int> getPhotosSizeInBytes({String? cardId}) async {
     try {
       if (cardId != null) {
         requireSafeStorageIdentifier(cardId, label: 'card ID');
       }
       final root = await getApplicationDocumentsDirectory();
-      final dir = Directory(
-        cardId == null
-            ? '${root.path}/card_attachments'
-            : '${root.path}/card_attachments/$cardId',
-      );
-      if (!await dir.exists()) return 0;
-
       int total = 0;
-      await for (final entity in dir.list(recursive: true)) {
-        if (entity is File) total += await entity.length();
+      for (final storageDirectory in ['card_attachments', 'card_backgrounds']) {
+        final dir = Directory(
+          cardId == null
+              ? '${root.path}/$storageDirectory'
+              : '${root.path}/$storageDirectory/$cardId',
+        );
+        if (!await dir.exists()) continue;
+
+        await for (final entity in dir.list(
+          recursive: true,
+          followLinks: false,
+        )) {
+          if (entity is File &&
+              await isContainedInStorageDirectory(
+                storageDirectory,
+                entity.path,
+              )) {
+            total += await entity.length();
+          }
+        }
       }
       return total;
     } catch (e) {

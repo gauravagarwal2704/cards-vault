@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:cards_wallet/data/card_designs.dart';
 import 'package:cards_wallet/models/card_data.dart';
 import 'package:cards_wallet/models/card_image_placement.dart';
 import 'package:cards_wallet/models/card_overlay_visibility.dart';
@@ -312,6 +313,133 @@ void main() {
         CardOverlay.networkLogo,
         CardOverlay.bankLogo,
       });
+    },
+  );
+
+  for (final withAttachment in [false, true]) {
+    test('vault backup restores custom artwork with attachments=$withAttachment', () async {
+      FlutterSecureStoragePlatform.instance = _ControlledSecureStoragePlatform(
+        {},
+      );
+      final storage = SecureCardStorage();
+      final image = base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      );
+      expect(await storage.getPhotosSizeInBytes(), 0);
+      final backgroundPath = await CardBackgroundStorage().saveBackgroundBytes(
+        'artwork-card',
+        image,
+      );
+      final attachmentIds = <String>[
+        if (withAttachment)
+          await CardAttachmentStorage().saveAttachmentBytes(
+            'artwork-card',
+            image,
+          ),
+      ];
+      const placement = CardImagePlacement(zoom: 1.8, x: .3, y: -.4);
+      final card = await CardData.fromPlaintext(
+        cardNumber: '4111111111111111',
+        expiryDate: '12/30',
+        cardType: 'Visa',
+        id: 'artwork-card',
+        customBackgroundImagePath: backgroundPath,
+        backgroundImageBlur: 4,
+        backgroundImagePlacement: placement,
+        attachmentIds: attachmentIds,
+      );
+      await storage.saveCard(card);
+
+      // This is the size check used by Settings to offer image inclusion.
+      // A wallet with only a background must not silently export details only.
+      final imageBytes = await storage.getPhotosSizeInBytes();
+      expect(imageBytes, greaterThanOrEqualTo(image.length));
+      if (!withAttachment) expect(imageBytes, image.length);
+      expect(await storage.getPhotosSizeInBytes(cardId: card.id), imageBytes);
+      expect(await storage.getPhotosSizeInBytes(cardId: 'other-card'), 0);
+      final backupPath = await storage.exportBackup(
+        'correct-password',
+        includePhotos: imageBytes > 0,
+      );
+      await storage.deleteAllCards();
+      expect(await File(backgroundPath).exists(), isFalse);
+
+      await storage.importBackup(backupPath, 'correct-password');
+      final restored = (await storage.loadCards()).single;
+      expect(restored.customBackgroundImagePath, isNotNull);
+      expect(restored.customBackgroundImagePath, isNot(backgroundPath));
+      expect(
+        await CardBackgroundStorage().loadBytes(
+          restored.customBackgroundImagePath,
+        ),
+        image,
+      );
+      expect(restored.backgroundImageBlur, 4);
+      expect(restored.backgroundImagePlacement.toJson(), placement.toJson());
+      expect(restored.attachmentIds, hasLength(attachmentIds.length));
+      for (final id in restored.attachmentIds) {
+        expect(
+          await CardAttachmentStorage().loadBytes(restored.id!, id),
+          image,
+        );
+      }
+    });
+  }
+
+  test(
+    'built-in backgrounds and custom gradients survive details-only backups',
+    () async {
+      FlutterSecureStoragePlatform.instance = _ControlledSecureStoragePlatform(
+        {},
+      );
+      final storage = SecureCardStorage();
+      for (final design in CardDesigns.all) {
+        await storage.saveCard(
+          await CardData.fromPlaintext(
+            cardNumber: '4111111111111111',
+            expiryDate: '12/30',
+            cardType: 'Visa',
+            id: 'preset-${design.id}',
+            designId: design.id,
+          ),
+        );
+      }
+      await storage.saveCard(
+        await CardData.fromPlaintext(
+          cardNumber: '4111111111111111',
+          expiryDate: '12/30',
+          cardType: 'Visa',
+          id: 'gradient-card',
+          customGradientStartColor: 0xFF91435C,
+          customGradientEndColor: 0xFFD4AE65,
+          customGradientAngle: 72,
+        ),
+      );
+      expect(await storage.getPhotosSizeInBytes(), 0);
+      final backupPath = await storage.exportBackup(
+        'correct-password',
+        includePhotos: false,
+      );
+      await storage.deleteAllCards();
+      await storage.importBackup(backupPath, 'correct-password');
+      final restored = {
+        for (final card in await storage.loadCards()) card.id: card,
+      };
+      expect(restored, hasLength(CardDesigns.all.length + 1));
+      for (final design in CardDesigns.all) {
+        final card = restored['preset-${design.id}']!;
+        expect(card.designId, design.id);
+        final restoredDesign = CardDesigns.getById(card.designId!);
+        expect(restoredDesign?.assetPath, design.assetPath);
+        expect(
+          (await rootBundle.load(restoredDesign!.assetPath)).lengthInBytes,
+          greaterThan(0),
+        );
+      }
+      final gradient = restored['gradient-card']!;
+      expect(gradient.customGradientStartColor, 0xFF91435C);
+      expect(gradient.customGradientEndColor, 0xFFD4AE65);
+      expect(gradient.customGradientAngle, 72);
     },
   );
 

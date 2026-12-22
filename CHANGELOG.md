@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.16.1+63] - 2026-12-22
+
+- Fixed backups leaving out custom card backgrounds when there are no photo attachments.
+- Updated the backup prompt to explain image inclusion and how built-in designs and custom gradients are preserved.
+
 ## [1.16.0+62] - 2026-12-07
 
 Includes changes since Play Store 1.14.2. Changes already available on GitHub through 1.15.7 are included.

@@ -13,6 +13,15 @@ class AppRelease {
 
   static const history = [
     AppRelease(
+      version: '1.16.1',
+      buildNumber: 63,
+      date: '22 December 2026',
+      changes: [
+        'Fixed backups leaving out custom card backgrounds when there are no photo attachments.',
+        'Updated the backup prompt to explain image inclusion and how built-in designs and custom gradients are preserved.',
+      ],
+    ),
+    AppRelease(
       version: '1.16.0',
       buildNumber: 62,
       date: '7 December 2026',

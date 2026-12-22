@@ -321,15 +321,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
       builder: (context) => AlertDialog(
         backgroundColor: themeProvider.getCardColor(),
         title: Text(
-          'Include Photos?',
+          'Include Card Images?',
           style: AppTypography.dialogTitle(
             color: themeProvider.getPrimaryTextColor(),
           ),
         ),
         content: Text(
-          'Bundling your card photos adds about $sizeLabel to the backup, but means '
-          'a file shared offline restores everything. Without photos the backup '
-          'stays small and carries card details only.',
+          'Include photo attachments and custom card backgrounds '
+          '(about $sizeLabel) so they can be restored on another device. '
+          'Built-in designs and gradient settings are always included.',
           style: AppTypography.body(
             color: themeProvider.getSecondaryTextColor(),
           ),

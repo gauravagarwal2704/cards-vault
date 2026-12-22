@@ -1,0 +1,4 @@
+Fixed backups missing custom card backgrounds when no photo attachments are saved.
+The backup prompt now clearly includes custom card images and attachments.
+Built-in designs and custom gradient settings are preserved automatically.
+Create a new backup after updating and choose Include to keep your custom images.

@@ -30,16 +30,16 @@ dependencies:
   share_plus: 10.1.4
   
   # SVG rendering
-  flutter_svg: 2.4.0
+  flutter_svg: 2.6.0
   
   # NFC functionality for reading credit card data
   flutter_nfc_kit: 3.7.0
   
   # State management
-  provider: 6.1.5+1
+  provider: 6.1.6
   
   # File path utilities
-  path_provider: 2.1.6
+  path_provider: 2.1.7
   
   # Shared preferences
   shared_preferences: 2.5.6
@@ -51,7 +51,7 @@ dependencies:
   package_info_plus: 9.0.1
 
   # Optional supporter tips through the installed app store
-  in_app_purchase: 3.3.1
+  in_app_purchase: 3.3.2
 
   # Open external project and support links
   url_launcher: 6.3.3
@@ -62,7 +62,7 @@ dependencies:
   local_auth: 2.3.0
   crypto: 3.0.8
   pointycastle: 3.9.1
-  uuid: 4.6.0
+  uuid: 4.7.0
   
   # OCR and Camera functionality
   image_picker: 1.2.4
